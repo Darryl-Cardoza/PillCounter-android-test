@@ -49,11 +49,42 @@ class InventoryMessageBuilderTest {
         assertTrue("should contain OPEN_QTY", raw.contains("OPEN_QTY"))
         assertTrue("no BTS on the wire", !raw.contains("BTS"))
         assertTrue("no ZIN on the wire", !raw.contains("ZIN"))
+        // Note: this batch has no note, so "no ZAD" held even before ZAD was removed.
+        // The batch-with-a-note case is covered separately below.
         assertTrue("no ZAD on the wire", !raw.contains("ZAD"))
         assertTrue("no NTE on the wire", !raw.lineSequence().any { it.startsWith("NTE") })
         // bucketId + requestIdFromPMS carried on ORC-2.1/ORC-2.2
         val orcLine = raw.lineSequence().first { it.startsWith("ORC|") }
         assertEquals("RE|BUCKET-7^REQ-FROM-PMS", orcLine.removePrefix("ORC|"))
+    }
+
+    @Test
+    fun `buildInventoryMessage omits the batch note entirely — no ZAD, no NTE`() {
+        // The pre-existing "no ZAD" assertion only covered a batch with no note, so it
+        // held trivially. This is the case that actually changed: a batch WITH a note
+        // used to emit a trailing ZAD carrying the note and the operator as approvedBy.
+        // The HL7 library withdrew zad() from the INU^U05 scope, so the note is dropped.
+        val batch = StockBatchEntity(
+            batchId = 77L,
+            requestIdFromPMS = "REQ-1",
+            bucketId = "BUCKET-1",
+            note = "  recount after spill  ",
+            userName = "Daniel Carter",
+        )
+
+        val raw = buildSingleChunkInventoryMessage(
+            batch = batch,
+            bottles = listOf(
+                StockBottleInfoDto(1L, 1L, "DrugA", "NDC-A", "LOTA", "EXPA", bottleQty = 1, looseQty = 0, packageQty = 2),
+            ),
+        )
+
+        assertTrue("no ZAD on the wire even when the batch has a note", !raw.contains("ZAD"))
+        assertTrue("no NTE on the wire", !raw.lineSequence().any { it.startsWith("NTE") })
+        assertTrue("the note text must not appear anywhere", !raw.contains("recount after spill"))
+        // The operator is NOT lost with ZAD-2 — it still ships in the OPERATOR_NAME OBX.
+        assertTrue("OPERATOR_NAME still carries the operator", raw.contains("OPERATOR_NAME"))
+        assertTrue("operator name still on the wire", raw.contains("Daniel Carter"))
     }
 
     @Test
