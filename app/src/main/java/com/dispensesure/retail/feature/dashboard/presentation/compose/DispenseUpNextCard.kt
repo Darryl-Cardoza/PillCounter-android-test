@@ -1,6 +1,7 @@
 package com.dispensesure.retail.feature.dashboard.presentation.compose
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +30,9 @@ import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveDp
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveSp
 import com.dispensesure.retail.core.utils.common.drugDisplayName
+import com.dispensesure.retail.core.utils.common.UserInterfaceUtils
 import com.dispensesure.retail.core.utils.compose.DrugThumbnail
+import com.dispensesure.retail.core.utils.compose.StatusIconRow
 import com.dispensesure.retail.core.utils.compose.StatusPillRow
 import com.dispensesure.retail.core.utils.compose.formatPatientName
 import com.dispensesure.retail.core.utils.compose.identifierLine
@@ -53,6 +56,7 @@ internal fun DispenseUpNextCard(
     val region = LocalRegion.current
     val rowData = item.toDrugCountRowData(region, isPhiEnabled)
     val detailSize = responsiveSp(DashboardBaseSizes.UpNextDetailText)
+    val isTablet = UserInterfaceUtils.isTablet()
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -84,10 +88,17 @@ internal fun DispenseUpNextCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StatusPillRow(
-                        data = rowData,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (isTablet) {
+                        StatusPillRow(
+                            data = rowData,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        StatusIconRow(
+                            data = rowData,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.up_next),
                         fontSize = responsiveSp(DashboardBaseSizes.UpNextLabelText),

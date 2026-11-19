@@ -161,6 +161,68 @@ internal fun StatusPill(
     }
 }
 
+// Icon-only pill for mobile — same capsule shape/colors as StatusPill, label omitted.
+@Composable
+internal fun StatusIconPill(
+    icon: ImageVector,
+    tint: Color,
+    fill: Color,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(fill)
+            .border(width = 1.dp, color = tint.copy(alpha = 0.4f), shape = RoundedCornerShape(50))
+            .padding(4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(responsiveDp(11.dp)),
+        )
+    }
+}
+
+// Row of icon-only pills for mobile — same colors as StatusPillRow, text removed.
+@Composable
+internal fun StatusIconRow(
+    data: DrugCountRowData,
+    modifier: Modifier = Modifier,
+) {
+    val hasAny = data.isHighPriority || data.isHazardous || data.isControlled
+    if (!hasAny) return
+    val status = AppStatusColors.current
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (data.isHighPriority) {
+            StatusIconPill(
+                icon = Icons.Outlined.PriorityHigh,
+                tint = status.error,
+                fill = status.errorSubtle,
+            )
+        }
+        if (data.isHazardous) {
+            StatusIconPill(
+                icon = Icons.Outlined.WarningAmber,
+                tint = status.warning,
+                fill = status.warningSubtle,
+            )
+        }
+        if (data.isControlled) {
+            StatusIconPill(
+                icon = Icons.Outlined.Shield,
+                tint = MaterialTheme.colorScheme.secondary,
+                fill = MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
+            )
+        }
+    }
+}
+
 // Pill row for a queue card — scrolls horizontally so it never wraps into the text block.
 // maxWidth caps the row on the standard card so it cannot push the count off screen.
 @Composable
@@ -259,26 +321,66 @@ fun DrugCountRow(
                 Column(modifier = Modifier.weight(1f)) {
                     val patientName = formatPatientName(data, LocalRegion.current)
                     if (patientName.isNotEmpty()) {
+                        // On mobile: icons inline with the patient name; on tablet: separate pill row below.
+                        if (isTablet) {
+                            Text(
+                                text = patientName,
+                                fontSize = responsiveSp(8.sp),
+                                lineHeight = lineHeightResponsiveSp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = patientName,
+                                    fontSize = responsiveSp(8.sp),
+                                    lineHeight = lineHeightResponsiveSp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                StatusIconRow(data = data)
+                            }
+                        }
+                    }
+                    // On mobile with no patient name: icons inline with drug name.
+                    if (patientName.isEmpty() && !isTablet) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = drugDisplayName(data.drugName),
+                                fontSize = responsiveSp(8.sp),
+                                lineHeight = lineHeightResponsiveSp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            StatusIconRow(data = data)
+                        }
+                    } else {
                         Text(
-                            text = patientName,
-                            fontSize = responsiveSp(8.sp),
+                            text = drugDisplayName(data.drugName),
+                            fontSize = responsiveSp(if (patientName.isEmpty()) 8.sp else 7.5.sp),
                             lineHeight = lineHeightResponsiveSp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = if (patientName.isEmpty()) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (patientName.isEmpty()) MaterialTheme.colorScheme.primary
+                                   else AppTheme.extendedColors.textColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = drugDisplayName(data.drugName),
-                        fontSize = responsiveSp(if (patientName.isEmpty()) 8.sp else 7.5.sp),
-                        lineHeight = lineHeightResponsiveSp,
-                        fontWeight = if (patientName.isEmpty()) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (patientName.isEmpty()) MaterialTheme.colorScheme.primary
-                               else AppTheme.extendedColors.textColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                     val idLine = data.identifierLine()
                     if (idLine.isNotEmpty()) {
                         Text(
@@ -294,10 +396,12 @@ fun DrugCountRow(
                 }
                 val pillMaxWidth = if (isTablet) 280.dp else 140.dp
 
-                StatusPillRow(
-                    data = data,
-                    maxWidth = pillMaxWidth
-                )
+                if (isTablet) {
+                    StatusPillRow(
+                        data = data,
+                        maxWidth = pillMaxWidth
+                    )
+                }
 
                 Spacer(modifier = Modifier.width(12.dp))
                 // count

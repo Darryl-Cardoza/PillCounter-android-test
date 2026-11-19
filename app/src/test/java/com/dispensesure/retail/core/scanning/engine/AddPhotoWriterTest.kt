@@ -201,7 +201,7 @@ class AddPhotoWriterTest {
             assertEquals("123-2", rxRefill)
             assertEquals("TARGET_VERIFICATION", stepLabel)
             assertEquals(7, count)
-            assertEquals("Jane Doe", userName)
+            assertEquals("Doe, Jane", userName) // Region.US → "Family, Given"
             // No lookup has finished yet, so the fallback text is shown.
             assertEquals("Location unavailable", location)
         }
