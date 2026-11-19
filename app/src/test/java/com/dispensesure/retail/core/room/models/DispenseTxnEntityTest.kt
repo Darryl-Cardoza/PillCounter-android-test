@@ -21,7 +21,8 @@ class DispenseTxnEntityTest {
         isSubstitute = true,
         rxNo = "rx1",
         refillNo = "rf1",
-        patientName = "John",
+        patientFName = "John",
+        patientLName = "Smith",
         isDeleted = true,
         createdAt = 100L,
         updatedAt = 200L,
@@ -48,7 +49,8 @@ class DispenseTxnEntityTest {
         assertFalse(e.isSubstitute)
         assertNull(e.rxNo)
         assertNull(e.refillNo)
-        assertNull(e.patientName)
+        assertNull(e.patientFName)
+        assertNull(e.patientLName)
         assertFalse(e.isDeleted)
         assertTrue(e.createdAt > 0L)
         assertTrue(e.updatedAt > 0L)
@@ -75,7 +77,8 @@ class DispenseTxnEntityTest {
         assertTrue(e.isSubstitute)
         assertEquals("rx1", e.rxNo)
         assertEquals("rf1", e.refillNo)
-        assertEquals("John", e.patientName)
+        assertEquals("John", e.patientFName)
+        assertEquals("Smith", e.patientLName)
         assertTrue(e.isDeleted)
         assertEquals(100L, e.createdAt)
         assertEquals(200L, e.updatedAt)
@@ -121,18 +124,19 @@ class DispenseTxnEntityTest {
         assertEquals(true, e.component7())      // isSubstitute
         assertEquals("rx1", e.component8())
         assertEquals("rf1", e.component9())
-        assertEquals("John", e.component10())   // patientName
-        assertEquals(true, e.component11())     // isDeleted
-        assertEquals(100L, e.component12())     // createdAt
-        assertEquals(200L, e.component13())     // updatedAt
-        assertEquals(true, e.component14())     // isComingFromHL7
-        assertEquals(true, e.component15())     // isSynced
-        assertEquals(true, e.component16())     // isNdcVerified
-        assertEquals("bucket", e.component17()) // bucketId
-        assertEquals(7L, e.component18())       // substitutedDrugId
-        assertEquals("step", e.component19())   // workflowStep
-        assertEquals(TxnPriority.High, e.component20())
-        assertEquals(true, e.component21())     // isGlovesPresent
-        assertEquals(true, e.component22())     // hazardousTrayDetected
+        assertEquals("John", e.component10())   // patientFName
+        assertEquals("Smith", e.component11())  // patientLName
+        assertEquals(true, e.component12())     // isDeleted
+        assertEquals(100L, e.component13())     // createdAt
+        assertEquals(200L, e.component14())     // updatedAt
+        assertEquals(true, e.component15())     // isComingFromHL7
+        assertEquals(true, e.component16())     // isSynced
+        assertEquals(true, e.component17())     // isNdcVerified
+        assertEquals("bucket", e.component18()) // bucketId
+        assertEquals(7L, e.component19())       // substitutedDrugId
+        assertEquals("step", e.component20())   // workflowStep
+        assertEquals(TxnPriority.High, e.component21())
+        assertEquals(true, e.component22())     // isGlovesPresent
+        assertEquals(true, e.component23())     // hazardousTrayDetected
     }
 }

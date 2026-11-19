@@ -120,6 +120,7 @@ class Hl7OrderProcessor @Inject constructor(
             )
             txnId = existing.txnId
         } else {
+            val phiEnabled = preferenceHelper.isPhiEnabled()
             val txn = DispenseTxnEntity(
                 userLocalId = preferenceHelper.getLocalId(),
                 drugId = drugId,
@@ -134,6 +135,8 @@ class Hl7OrderProcessor @Inject constructor(
                 priority = order.priority,
                 hl7MessageControlId = order.messageControlId.takeIf { it.isNotBlank() },
                 hl7SequenceNumber = message.header?.sequenceNumber?.takeIf { it.isNotBlank() },
+                patientFName = order.patientGivenName?.takeIf { phiEnabled },
+                patientLName = order.patientFamilyName?.takeIf { phiEnabled },
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
         }
@@ -240,6 +243,7 @@ class Hl7OrderProcessor @Inject constructor(
             )
             txnId = existing.txnId
         } else {
+            val phiEnabled = preferenceHelper.isPhiEnabled()
             val txn = DispenseTxnEntity(
                 userLocalId = preferenceHelper.getLocalId(),
                 drugId = drugId,
@@ -254,6 +258,8 @@ class Hl7OrderProcessor @Inject constructor(
                 priority = order.priority,
                 hl7MessageControlId = order.messageControlId.takeIf { it.isNotBlank() },
                 hl7SequenceNumber = message.header?.sequenceNumber?.takeIf { it.isNotBlank() },
+                patientFName = order.patientGivenName?.takeIf { phiEnabled },
+                patientLName = order.patientFamilyName?.takeIf { phiEnabled },
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
         }

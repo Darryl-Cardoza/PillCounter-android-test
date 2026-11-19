@@ -608,6 +608,7 @@ class DispenseHl7Repository @Inject constructor(
             txnId = existing.txnId
             logger.i("ZDR $label: updated existing txnId=$txnId orderKey=$resolvedKey ndc=$ndc")
         } else {
+            val phiEnabled = preferenceHelper.isPhiEnabled()
             val txn = DispenseTxnEntity(
                 userLocalId = preferenceHelper.getLocalId(),
                 drugId = drugId,
@@ -622,6 +623,8 @@ class DispenseHl7Repository @Inject constructor(
                 priority = priority,
                 hl7MessageControlId = messageControlId,
                 hl7SequenceNumber = sequenceNumber,
+                patientFName = zdr.patientGivenName.trim().takeIf { it.isNotEmpty() && phiEnabled },
+                patientLName = zdr.patientFamilyName.trim().takeIf { it.isNotEmpty() && phiEnabled },
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
             logger.i("ZDR $label: created txnId=$txnId hl7MessageControlId=$messageControlId orderKey=$resolvedKey ndc=$ndc")

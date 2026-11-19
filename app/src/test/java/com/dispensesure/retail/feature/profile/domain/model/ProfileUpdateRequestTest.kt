@@ -19,7 +19,9 @@ class ProfileUpdateRequestTest {
         notificationsEnabled = false,
         language = "en",
         timezone = "UTC",
-        terminalId = "term1"
+        pharmacyType = "retail",
+        country = "US",
+        state = "CA"
     )
 
     @Test
@@ -35,11 +37,13 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.notificationsEnabled)
         assertEquals("en", r.language)
         assertEquals("UTC", r.timezone)
-        assertEquals("term1", r.terminalId)
+        assertEquals("retail", r.pharmacyType)
+        assertEquals("US", r.country)
+        assertEquals("CA", r.state)
     }
 
     @Test
-    fun terminalId_defaultsToNull() {
+    fun optionalFields_defaultToNull() {
         val r = ProfileUpdateRequest(
             fName = "John",
             lName = "Doe",
@@ -52,7 +56,9 @@ class ProfileUpdateRequestTest {
             language = "en",
             timezone = "UTC"
         )
-        assertNull(r.terminalId)
+        assertNull(r.pharmacyType)
+        assertNull(r.country)
+        assertNull(r.state)
     }
 
     @Test
@@ -89,6 +95,8 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.component8())
         assertEquals("en", r.component9())
         assertEquals("UTC", r.component10())
-        assertEquals("term1", r.component11())
+        assertEquals("retail", r.component11())  // pharmacyType
+        assertEquals("US", r.component12())      // country
+        assertEquals("CA", r.component13())      // state
     }
 }

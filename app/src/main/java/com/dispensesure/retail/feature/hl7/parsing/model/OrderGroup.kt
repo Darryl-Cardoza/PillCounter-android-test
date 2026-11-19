@@ -27,4 +27,7 @@ data class OrderGroup(
     val pendingRefills: Int?,           // RXE-16 — remaining (raw field access)
     // Computed
     val refillNumber: Int,              // RXE-12 − RXE-16 (0 for NW, ≥1 for RF)
+    // PID-5 patient name — set only when the message contains exactly one order group.
+    val patientFamilyName: String? = null,
+    val patientGivenName: String? = null,
 )

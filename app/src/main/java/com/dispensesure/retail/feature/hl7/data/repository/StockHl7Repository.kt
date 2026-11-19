@@ -422,7 +422,7 @@ class StockHl7Repository @Inject constructor(
 
         // Stock txns added → persist the batch's live NDC total and running user.
         stockTxnDao.refreshBatchTotalNdcs(batchId)
-        stockTxnDao.updateBatchUserName(batchId, operatorNameProvider().display())
+        stockTxnDao.updateBatchUserName(batchId, operatorNameProvider().display(regionProvider.current))
 
         logger.i("Processed ${resolvedItems.size} inventory items for batchId: $batchId")
 
@@ -551,7 +551,7 @@ class StockHl7Repository @Inject constructor(
         }
 
         stockTxnDao.refreshBatchTotalNdcs(batchId)
-        stockTxnDao.updateBatchUserName(batchId, operatorNameProvider().display())
+        stockTxnDao.updateBatchUserName(batchId, operatorNameProvider().display(regionProvider.current))
 
         logger.i("ZDR INVENTORY: created ${resolvedItems.size} stock txns for batchId=$batchId")
 

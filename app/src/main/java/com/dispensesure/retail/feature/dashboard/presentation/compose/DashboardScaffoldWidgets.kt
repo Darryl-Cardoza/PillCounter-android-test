@@ -74,6 +74,7 @@ internal fun buildTerminalUserLine(
     uiState: DashboardUiState,
     operatorLine: (String) -> String,
     includeTerminal: Boolean = true,
+    region: Region = Region.US,
 ): String {
     val profile = uiState.userDetail?.profile
     // Ownership comes from DashboardUiState.selectedTerminalName (resolved via device_key),
@@ -82,10 +83,12 @@ internal fun buildTerminalUserLine(
     // Terminal is HL7/PMS-driven — omit it from the top bar when HL7 is disabled.
     val terminal = if (includeTerminal) activeTerminalName else null
     // The face user who verified into this session wins over the account name — same rule
-    // HL7 uses for its operator. Falls back to the account only before the first emission.
-    val user = (uiState.operatorName?.ifBlank { null }
-        ?: listOfNotNull(profile?.fName, profile?.lName).joinToString(" ").ifBlank { null })
-        ?.let(operatorLine)
+    // HL7 uses for its operator. Falls back to the account profile before the first ViewModel emission.
+    val accountName = listOfNotNull(
+        if (region == Region.CA) profile?.fName else profile?.lName,
+        if (region == Region.CA) profile?.lName else profile?.fName,
+    ).joinToString(if (region == Region.CA) " " else ", ").ifBlank { null }
+    val user = (uiState.operatorName?.ifBlank { null } ?: accountName)?.let(operatorLine)
     return listOfNotNull(terminal, user).joinToString(" | ").ifBlank { "—" }
 }
 
@@ -347,6 +350,7 @@ internal fun ScaffoldQueueList(
     modifier: Modifier = Modifier,
     showUpNextCard: Boolean = false,
     isLoaded: Boolean = false,
+    isPhiEnabled: Boolean = false,
 ) {
     // Not loaded yet: don't claim the queue is empty.
     if (items.isEmpty() && !isLoaded) return
@@ -397,6 +401,7 @@ internal fun ScaffoldQueueList(
                 DispenseUpNextCard(
                     item = upNext,
                     onClick = { onDispenseClick?.invoke(upNext.txn.txnId) },
+                    isPhiEnabled = isPhiEnabled,
                 )
             }
         }
@@ -408,7 +413,7 @@ internal fun ScaffoldQueueList(
         }) { item ->
             when (item) {
                 is QueueItem.Dispense -> DrugCountRow(
-                    data = item.toDrugCountRowData(LocalRegion.current),
+                    data = item.toDrugCountRowData(LocalRegion.current, isPhiEnabled),
                     onClick = { onDispenseClick?.invoke(item.txn.txnId) },
                 )
 
@@ -426,7 +431,7 @@ internal fun ScaffoldQueueList(
 }
 
 // One mapping from a queued dispense to the row data, shared by the list row and the UP NEXT card.
-internal fun QueueItem.Dispense.toDrugCountRowData(region: Region) = DrugCountRowData(
+internal fun QueueItem.Dispense.toDrugCountRowData(region: Region, isPhiEnabled: Boolean) = DrugCountRowData(
     barcodeImage = DispenseBottleJson.decode(txn.bottlesJson).firstOrNull()?.barcodeImagePath,
     ndc = txn.ndc,
     drugType = txn.drugType,
@@ -439,6 +444,12 @@ internal fun QueueItem.Dispense.toDrugCountRowData(region: Region) = DrugCountRo
     drugImagePath = txn.drugImagePath,
     rxNo = txn.rxNo,
     refillNo = txn.refillNo,
+    patientFamilyName = txn.patientLName?.takeIf { isPhiEnabled },
+    patientGivenName = txn.patientFName?.takeIf { isPhiEnabled },
+    isHighPriority = isHighPriority,
+    isHazardous = isHazardous,
+    isControlled = isControlled,
+    scheduleCode = txn.drugType?.trim()?.uppercase()?.takeIf { isControlled },
 )
 
 @Composable

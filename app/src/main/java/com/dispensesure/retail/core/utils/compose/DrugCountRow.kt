@@ -3,7 +3,9 @@ package com.dispensesure.retail.core.utils.compose
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PriorityHigh
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -26,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -33,12 +42,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.dispensesure.retail.R
-import com.dispensesure.retail.core.models.isControlledDrugType
 import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.wording
@@ -46,6 +55,7 @@ import com.dispensesure.retail.core.utils.common.UserInterfaceUtils
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveDp
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveSp
 import com.dispensesure.retail.core.utils.common.drugDisplayName
+import com.dispensesure.retail.ui.theme.AppStatusColors
 import com.dispensesure.retail.ui.theme.AppTheme
 import java.io.File
 
@@ -63,12 +73,21 @@ data class DrugCountRowData(
     val drugImagePath: String? = null,
     val rxNo: String? = null,
     val refillNo: String? = null,
+    // Status flags — null/false for non-dashboard call sites (they compile unchanged).
+    val patientFamilyName: String? = null,
+    val patientGivenName: String? = null,
+    val isHighPriority: Boolean = false,
+    val isHazardous: Boolean = false,
+    val isControlled: Boolean = false,
+    /** Trimmed, uppercased schedule code (e.g. "CII", "N") — non-null when isControlled. */
+    val scheduleCode: String? = null,
 )
 
 private const val IdentifierLineSeparator = "  •  "
 
-// Second line of a drug row: "Rx 7654321-2  •  340B  •  CII".
-// NDC stands in when there is no Rx number; missing parts are dropped.
+// Second line of a drug row: "Rx 7654321-2  •  NDC 00628115".
+// Both Rx and drug code render when present. Schedule code and bucket moved to status pills.
+// Missing parts are dropped with no dangling bullet.
 internal fun DrugCountRowData.buildIdentifierLine(
     region: Region,
     rxLabel: (String) -> String,
@@ -76,15 +95,9 @@ internal fun DrugCountRowData.buildIdentifierLine(
 ): String {
     val rx = rxNo.trimmedOrNull()
     val ndcValue = ndc.trimmedOrNull()
-    val id = when {
-        rx != null -> rxLabel(listOfNotNull(rx, refillNo.trimmedOrNull()).joinToString("-"))
-        ndcValue != null -> ndcLabel(ndcValue)
-        else -> null
-    }
-    // Only the region's schedule codes render (CII–CVI, or C/N/TS); drugType can hold other values.
-    val scheduleCode = drugType.trimmedOrNull()?.uppercase()?.takeIf { isControlledDrugType(it, region) }
-    val bucket = bucketId.trimmedOrNull()?.takeIf { region.showsBucket }
-    return listOfNotNull(id, bucket, scheduleCode).joinToString(IdentifierLineSeparator)
+    val rxPart = rx?.let { rxLabel(listOfNotNull(it, refillNo.trimmedOrNull()).joinToString("-")) }
+    val ndcPart = ndcValue?.let { ndcLabel(it) }
+    return listOfNotNull(rxPart, ndcPart).joinToString(IdentifierLineSeparator)
 }
 
 // Trimmed value, or null when missing or blank.
@@ -115,6 +128,88 @@ internal fun dosageFormIcon(dosageForm: String?): Int {
     }
 }
 
+// A single status pill: rounded capsule with tinted icon, text, and border.
+@Composable
+internal fun StatusPill(
+    text: String,
+    icon: ImageVector,
+    tint: Color,
+    fill: Color,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(fill)
+            .border(width = 1.dp, color = tint.copy(alpha = 0.4f), shape = RoundedCornerShape(50))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(responsiveDp(11.dp)),
+        )
+        Text(
+            text = text,
+            fontSize = responsiveSp(7.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = tint,
+            maxLines = 1,
+        )
+    }
+}
+
+// Pill row for a queue card — scrolls horizontally so it never wraps into the text block.
+// maxWidth caps the row on the standard card so it cannot push the count off screen.
+@Composable
+internal fun StatusPillRow(
+    data: DrugCountRowData,
+    modifier: Modifier = Modifier,
+    maxWidth: Dp = Dp.Unspecified,
+) {
+    val hasAny = data.isHighPriority || data.isHazardous || data.isControlled
+    if (!hasAny) return
+    val status = AppStatusColors.current
+    Row(
+        modifier = modifier
+            .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // High Priority → error (red)
+        if (data.isHighPriority) {
+            StatusPill(
+                text = "High Priority",
+                icon = Icons.Outlined.PriorityHigh,
+                tint = status.error,
+                fill = status.errorSubtle,
+            )
+        }
+        // Hazardous → warning (amber)
+        if (data.isHazardous) {
+            StatusPill(
+                text = "Hazardous",
+                icon = Icons.Outlined.WarningAmber,
+                tint = status.warning,
+                fill = status.warningSubtle,
+            )
+        }
+        // Controlled/DEA → secondary (theme)
+        if (data.isControlled) {
+            val scheduleText = data.scheduleCode?.takeIf { it.isNotEmpty() } ?: "Controlled"
+            StatusPill(
+                text = scheduleText,
+                icon = Icons.Outlined.Shield,
+                tint = MaterialTheme.colorScheme.secondary,
+                fill = MaterialTheme.colorScheme.secondary.copy(alpha = 0.08f),
+            )
+        }
+    }
+}
+
 @Composable
 fun DrugCountRow(
     data: DrugCountRowData,
@@ -126,6 +221,7 @@ fun DrugCountRow(
     val dimens = AppTheme.dimens
     val isActive = multiSelectMode && isSelected
     val selectionColor = MaterialTheme.colorScheme.secondary
+    val isTablet = UserInterfaceUtils.isTablet()
 
     Box(
         modifier = Modifier
@@ -146,10 +242,9 @@ fun DrugCountRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp, horizontal = 12.dp),
+                    .padding(vertical = 12.dp, horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val isTablet = UserInterfaceUtils.isTablet()
                 val lineHeightResponsiveSp = responsiveSp(8.sp)
                 DrugThumbnail(
                     data = data,
@@ -160,14 +255,27 @@ fun DrugCountRow(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // drug name | Rx + refill + bucket + schedule | date
+                // patient name (optional) | drug name | Rx • drug code | pills
                 Column(modifier = Modifier.weight(1f)) {
+                    val patientName = formatPatientName(data, LocalRegion.current)
+                    if (patientName.isNotEmpty()) {
+                        Text(
+                            text = patientName,
+                            fontSize = responsiveSp(8.sp),
+                            lineHeight = lineHeightResponsiveSp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = drugDisplayName(data.drugName),
-                        fontSize = responsiveSp(8.sp),
+                        fontSize = responsiveSp(if (patientName.isEmpty()) 8.sp else 7.5.sp),
                         lineHeight = lineHeightResponsiveSp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = if (patientName.isEmpty()) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (patientName.isEmpty()) MaterialTheme.colorScheme.primary
+                               else AppTheme.extendedColors.textColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -183,23 +291,19 @@ fun DrugCountRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = data.date,
-                        fontSize = responsiveSp(6.sp),
-                        lineHeight = lineHeightResponsiveSp,
-                        color = AppTheme.extendedColors.textColor.copy(alpha = 0.8f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
+                val pillMaxWidth = if (isTablet) 280.dp else 140.dp
 
-                Spacer(modifier = Modifier.width(dimens.extraSmall))
+                StatusPillRow(
+                    data = data,
+                    maxWidth = pillMaxWidth
+                )
 
+                Spacer(modifier = Modifier.width(12.dp))
                 // count
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val countText = "${data.targetCount}"
                     Text(
-                        text = countText,
+                        text = "${data.targetCount}",
                         fontSize = responsiveSp(12.sp),
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.secondary
@@ -207,6 +311,19 @@ fun DrugCountRow(
                 }
             }
         }
+    }
+}
+
+// Region-aware name formatter: "Family, Given" for US, "Given Family" for CA.
+// Returns empty string when both parts are absent — caller collapses the line.
+internal fun formatPatientName(data: DrugCountRowData, region: Region): String {
+    val family = data.patientFamilyName?.trim()?.takeIf { it.isNotEmpty() }
+    val given = data.patientGivenName?.trim()?.takeIf { it.isNotEmpty() }
+    return when {
+        family == null && given == null -> ""
+        family != null && given != null -> if (region == Region.CA) "$given $family" else "$family, $given"
+        family != null -> family
+        else -> given!!
     }
 }
 
