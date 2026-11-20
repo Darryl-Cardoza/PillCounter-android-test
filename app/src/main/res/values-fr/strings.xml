@@ -566,6 +566,7 @@
     <string name="session_locked_title">Session verrouillée</string>
     <string name="session_locked_subtitle">Vérifiez votre visage pour reprendre\nlà où vous en étiez.</string>
     <string name="session_locked_verify_button">Vérifier avec le visage</string>
+    <string name="session_locked_skip_button">Passer la vérification</string>
     <string name="session_locked_resuming_title">Bon retour, %1$s</string>
     <string name="session_locked_resuming_body">Identité vérifiée.\nReprise de votre session...</string>
     <string name="setting_face_lock_now_disabled_toast">Enregistrez d\'abord un visage dans Reconnaissance faciale</string>

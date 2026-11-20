@@ -96,10 +96,18 @@ class SessionLockController @Inject constructor(
     var previousOperatorProfileId: Long? = null
         private set
 
+    // Live copy of the server's is_facelock_enabled. False means Skip Verify is offered and the
+    // idle timeout no longer locks; flipping it never engages or releases a lock by itself.
+    private val _isFaceLockEnabled = MutableStateFlow(preferenceHelper.isFaceLockEnabled())
+    val isFaceLockEnabled: StateFlow<Boolean> = _isFaceLockEnabled.asStateFlow()
+
     // Watches the pref, not each logout call site — several flip it directly. Held as a field:
-    // the platform keeps only a weak reference to the listener.
+    // the platform keeps only a weak reference to the listener. Also mirrors the face lock flag.
     private val loggedOutListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == preferenceHelper.faceLockEnabledKey) {
+                _isFaceLockEnabled.value = preferenceHelper.isFaceLockEnabled()
+            }
             if (key == preferenceHelper.userLoggedInKey && !preferenceHelper.isUserLoggedIn()) {
                 _operatorProfileId.value = null
                 previousOperatorProfileId = null
@@ -141,8 +149,9 @@ class SessionLockController @Inject constructor(
         preferenceHelper.registerOnChangeListener(loggedOutListener)
     }
 
-    private fun tick() {
+    internal fun tick() {
         if (_isLocked.value) return
+        if (!_isFaceLockEnabled.value) return
         if (!hasEnabledProfile.value) return
         if (!preferenceHelper.isUserLoggedIn()) return
 
@@ -192,8 +201,12 @@ class SessionLockController @Inject constructor(
      * @return true if the lock engaged, false if there's no enabled face profile to verify against.
      */
     fun lockNow(startOnScan: Boolean = false): Boolean =
-        // Only a fresh login opens on the scan camera; the Menu row never does.
-        engageLock(startOnScan, if (startOnScan) ScreenLockReason.AFTER_LOGIN else ScreenLockReason.MENU)
+        // Only a fresh login opens on the scan camera; the Menu row never does. With face lock
+        // disabled it opens on the lock screen instead, so Skip Verify is reachable.
+        engageLock(
+            startOnScan && _isFaceLockEnabled.value,
+            if (startOnScan) ScreenLockReason.AFTER_LOGIN else ScreenLockReason.MENU
+        )
 
     private fun engageLock(startOnScan: Boolean, reason: ScreenLockReason): Boolean {
         if (!hasEnabledProfile.value) return false
@@ -219,6 +232,11 @@ class SessionLockController @Inject constructor(
         // app kill, so a relaunch would otherwise inherit the previous session's operator.
         clearVerifiedOperator()
         return locked
+    }
+
+    /** Forgets the pre-lock operator once a skipped verify has audited it, so it isn't repeated. */
+    fun clearPreviousOperator() {
+        previousOperatorProfileId = null
     }
 
     /** Clears the lock after a successful verify and resets the idle clock. */

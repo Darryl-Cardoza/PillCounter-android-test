@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import com.dispensesure.retail.core.audit.AuditLogger
 import com.dispensesure.retail.core.audit.model.FaceProfileEnrolled
 import com.dispensesure.retail.core.audit.model.FaceVerified
+import com.dispensesure.retail.core.audit.model.FaceVerifySkipped
 import com.dispensesure.retail.core.audit.model.FaceVerifyFailed
 import com.dispensesure.retail.core.faceAuth.data.FaceProfileRepository
 import com.dispensesure.retail.core.faceAuth.logic.AutoCaptureController
@@ -25,10 +26,12 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -206,6 +209,59 @@ class FaceAuthViewModelTest {
         vm.startAutoVerify(flowOf(fakeBitmap))
 
         verify { auditLogger.log(match { it is FaceVerified && it.faceProfileId == 1L && it.previousOperatorProfileId == 3L }) }
+    }
+
+    @Test
+    fun `skipVerify logs FACE_VERIFY_SKIPPED, then forgets the previous operator and unlocks`() {
+        val auditLogger = mockk<AuditLogger>(relaxed = true)
+        val sessionLockController = mockk<SessionLockController>(relaxed = true) {
+            every { previousOperatorProfileId } returns 3L
+        }
+        val vm = viewModel(sessionLockController = sessionLockController, auditLogger = auditLogger)
+
+        vm.skipVerify()
+
+        verifyOrder {
+            auditLogger.log(FaceVerifySkipped(previousOperatorProfileId = 3L))
+            sessionLockController.clearPreviousOperator()
+            sessionLockController.unlock()
+        }
+    }
+
+    @Test
+    fun `skipVerify with no previous operator logs a null previous operator`() {
+        val auditLogger = mockk<AuditLogger>(relaxed = true)
+        val sessionLockController = mockk<SessionLockController>(relaxed = true) {
+            every { previousOperatorProfileId } returns null
+        }
+        val vm = viewModel(sessionLockController = sessionLockController, auditLogger = auditLogger)
+
+        vm.skipVerify()
+
+        verify { auditLogger.log(FaceVerifySkipped(previousOperatorProfileId = null)) }
+    }
+
+    @Test
+    fun `skipVerify never marks anyone as verified`() {
+        val sessionLockController = mockk<SessionLockController>(relaxed = true)
+        val vm = viewModel(sessionLockController = sessionLockController)
+
+        vm.skipVerify()
+
+        verify(exactly = 0) { sessionLockController.onFaceVerified(any()) }
+    }
+
+    @Test
+    fun `isFaceLockEnabled mirrors the session lock controller`() {
+        val flag = MutableStateFlow(true)
+        val sessionLockController = mockk<SessionLockController>(relaxed = true) {
+            every { isFaceLockEnabled } returns flag
+        }
+        val vm = viewModel(sessionLockController = sessionLockController)
+
+        assertTrue(vm.isFaceLockEnabled.value)
+        flag.value = false
+        assertFalse(vm.isFaceLockEnabled.value)
     }
 
     @Test

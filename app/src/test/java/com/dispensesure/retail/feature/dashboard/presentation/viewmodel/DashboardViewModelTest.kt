@@ -272,6 +272,7 @@ class DashboardViewModelTest {
         isProfileCompleted: Boolean? = true,
         terminals: List<Terminal>? = null,
         barcodeFormat: String? = null,
+        isFaceLockEnabled: Boolean? = null,
     ) = UserDetail(
         profile = UserProfile(
             fName = "F",
@@ -293,6 +294,7 @@ class DashboardViewModelTest {
             bucket = listOf("b1"),
             terminals = terminals,
             barcodeFormat = barcodeFormat,
+            isFaceLockEnabled = isFaceLockEnabled,
         ),
     )
 
@@ -1072,6 +1074,30 @@ class DashboardViewModelTest {
         verify(exactly = 0) { preferenceHelper.saveSelectedTerminalId(any()) }
         verify(exactly = 0) { preferenceHelper.saveSelectedTerminalName(any()) }
         assertTrue(vm.terminalInfoLoaded.value)
+    }
+
+    @Test
+    fun `fetchUserDetail saves face lock flag false from auth me`() = runTest(testDispatcher) {
+        every { preferenceHelper.getAccessToken() } returns "tok"
+        coEvery { userDetailRepository.getUserDetail("tok") } returns
+            Result.success(ApiResponse(200, true, "ok", null, userDetail(isFaceLockEnabled = false)))
+
+        createViewModel()
+        advanceUntilIdle()
+
+        verify { preferenceHelper.setFaceLockEnabled(false) }
+    }
+
+    @Test
+    fun `fetchUserDetail saves face lock flag true when auth me omits it`() = runTest(testDispatcher) {
+        every { preferenceHelper.getAccessToken() } returns "tok"
+        coEvery { userDetailRepository.getUserDetail("tok") } returns
+            Result.success(ApiResponse(200, true, "ok", null, userDetail(isFaceLockEnabled = null)))
+
+        createViewModel()
+        advanceUntilIdle()
+
+        verify { preferenceHelper.setFaceLockEnabled(true) }
     }
 
     @Test

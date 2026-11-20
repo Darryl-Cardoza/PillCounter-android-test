@@ -198,6 +198,7 @@
     <string name="session_locked_title">Session Locked</string>
     <string name="session_locked_subtitle">Verify your face to pick up\nwhere you left off.</string>
     <string name="session_locked_verify_button">Verify With Face</string>
+    <string name="session_locked_skip_button">Skip Verify</string>
     <string name="session_locked_resuming_title">Welcome back, %1$s</string>
     <string name="session_locked_resuming_body">Identity verified.\nResuming your session...</string>
     <string name="setting_face_lock_now_disabled_toast">Register a face in Face Recognition first</string>

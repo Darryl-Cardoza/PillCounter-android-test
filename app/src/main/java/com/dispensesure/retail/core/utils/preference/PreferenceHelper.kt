@@ -53,6 +53,7 @@ private const val KEY_CONTROL_DRUG_TYPES_INITIALIZED_CA = "key_control_drug_type
 private const val KEY_SOUND_OVERRIDE="key_sound_override"
 private const val KEY_FACE_LOCK_TIMEOUT_MINUTES = "key_face_lock_timeout_minutes"
 private const val KEY_HAS_ENABLED_FACE_PROFILE = "key_has_enabled_face_profile"
+private const val KEY_FACE_LOCK_ENABLED = "key_face_lock_enabled"
 private const val KEY_BARCODE_REGEX="key_barcode_regex"
 private const val KEY_BUCKET_LIST="key_bucket_list"
 private const val KEY_TERMINALS="key_terminals"
@@ -128,6 +129,8 @@ class PreferenceHelper @Inject constructor(
         // it here, a user switch or re-login before that fetch lands would leave the
         // next user running under the previous user's standalone flag.
         setStandaloneMode(false)
+        // Face lock flag is per-user too; reset so the next user starts with face lock required.
+        setFaceLockEnabled(true)
         // Region is per-user too; the next login stores the new user's.
         prefs.remove(KEY_REGION)
         logger.w("Cleared authentication tokens from secure storage.")
@@ -307,6 +310,14 @@ class PreferenceHelper @Inject constructor(
     }
 
     fun hasEnabledFaceProfile(): Boolean = prefs.getBoolean(KEY_HAS_ENABLED_FACE_PROFILE, false)
+
+    /** Server flag `is_facelock_enabled` from auth/me. Defaults to true (face lock required). */
+    fun setFaceLockEnabled(enabled: Boolean) {
+        prefs.putBoolean(KEY_FACE_LOCK_ENABLED, enabled)
+        logger.i("Saved faceLockEnabled: $enabled")
+    }
+
+    fun isFaceLockEnabled(): Boolean = prefs.getBoolean(KEY_FACE_LOCK_ENABLED, true)
 
     // ─────────────────────────── NSD / HL7 SETTINGS ───────────────────────────
 
@@ -897,6 +908,9 @@ class PreferenceHelper @Inject constructor(
 
     /** Key used for [KEY_USER_LOGGED_IN] change notifications via [registerOnChangeListener]. */
     val userLoggedInKey: String get() = KEY_USER_LOGGED_IN
+
+    /** Key used for [KEY_FACE_LOCK_ENABLED] change notifications via [registerOnChangeListener]. */
+    val faceLockEnabledKey: String get() = KEY_FACE_LOCK_ENABLED
 
     val regionKey: String get() = KEY_REGION
 
