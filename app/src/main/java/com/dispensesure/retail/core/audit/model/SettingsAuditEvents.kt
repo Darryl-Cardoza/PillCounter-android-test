@@ -24,7 +24,8 @@ enum class ServerSetting {
     STATIC_PMS_CONNECTION,
     ALLOW_LOCAL_STORAGE,
     OFFLINE_LIMIT_SECONDS,
-    TERMINAL
+    TERMINAL,
+    PHI_ENABLED
 }
 
 @Serializable

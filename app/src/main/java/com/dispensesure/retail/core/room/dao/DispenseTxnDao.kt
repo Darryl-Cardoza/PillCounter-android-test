@@ -162,6 +162,8 @@ interface DispenseTxnDao {
            txn.bucketId,
            txn.rxNo,
            txn.refillNo,
+           txn.patientFName,
+           txn.patientLName,
            txn.priority,
            CASE WHEN txn.isSubstitute = 1 AND subDrug.drugId IS NOT NULL
                 THEN subDrug.drugName ELSE drug.drugName END AS drugName,
@@ -876,6 +878,8 @@ interface DispenseTxnDao {
            txn.bucketId,
            txn.rxNo,
            txn.refillNo,
+           txn.patientFName,
+           txn.patientLName,
            CASE WHEN txn.isSubstitute = 1 AND subDrug.drugId IS NOT NULL
                 THEN subDrug.drugName ELSE drug.drugName END AS drugName,
            CASE WHEN txn.isSubstitute = 1 AND subDrug.ndc IS NOT NULL

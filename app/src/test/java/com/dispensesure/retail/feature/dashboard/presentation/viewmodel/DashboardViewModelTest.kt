@@ -376,7 +376,8 @@ class DashboardViewModelTest {
         val vm = createViewModel()
         advanceUntilIdle()
 
-        assertEquals("Bruce Wayne", vm.uiState.value.operatorName)
+        // regionProvider.current == Region.US → "Family, Given"
+        assertEquals("Wayne, Bruce", vm.uiState.value.operatorName)
     }
 
     @Test
@@ -388,7 +389,8 @@ class DashboardViewModelTest {
             val vm = createViewModel()
             advanceUntilIdle()
 
-            assertEquals("Jane Doe", vm.uiState.value.operatorName)
+            // regionProvider.current == Region.US → "Family, Given"
+            assertEquals("Doe, Jane", vm.uiState.value.operatorName)
         }
 
     @Test

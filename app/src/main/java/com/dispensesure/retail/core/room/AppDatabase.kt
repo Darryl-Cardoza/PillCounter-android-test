@@ -67,7 +67,7 @@ import com.dispensesure.retail.core.room.models.UserEntity
         DailyAnalyticsEntity::class,
         AnalyticsCountedEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 @TypeConverters(

@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveDp
 import com.dispensesure.retail.feature.dashboard.presentation.compose.DashboardBaseSizes
 import com.dispensesure.retail.feature.dashboard.presentation.compose.DashboardSafeInsets
@@ -102,6 +103,7 @@ private fun DashboardScreenFrame(
                     uiState,
                     operatorLine = { resources.getString(R.string.dashboard_operator_line, it) },
                     includeTerminal = params.isHl7Enabled,
+                    region = LocalRegion.current,
                 ),
                 showPmsDot = params.isHl7Enabled,
                 isPmsConnected = params.isPmsConnected,
