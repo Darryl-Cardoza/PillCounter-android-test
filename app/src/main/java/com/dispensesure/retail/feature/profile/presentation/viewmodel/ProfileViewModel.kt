@@ -450,7 +450,6 @@ class ProfileViewModel @Inject constructor(
                     fName = firstName.trim(),
                     lName = lastName.trim(),
                     pharmacyType = selectedPharmacyType?.code ?: preferenceHelper.getPharmacyType(),
-                    terminalId = selectedTerminal?.terminalId,
                     country = selectedCountry?.code,
                     state = selectedState?.code
                 )

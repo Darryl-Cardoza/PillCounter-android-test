@@ -2,7 +2,6 @@ package com.dispensesure.retail.feature.profile.domain.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,8 +17,7 @@ class ProfileUpdateRequestTest {
         avatarUrl = "http://avatar",
         notificationsEnabled = false,
         language = "en",
-        timezone = "UTC",
-        terminalId = "term1"
+        timezone = "UTC"
     )
 
     @Test
@@ -35,24 +33,6 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.notificationsEnabled)
         assertEquals("en", r.language)
         assertEquals("UTC", r.timezone)
-        assertEquals("term1", r.terminalId)
-    }
-
-    @Test
-    fun terminalId_defaultsToNull() {
-        val r = ProfileUpdateRequest(
-            fName = "John",
-            lName = "Doe",
-            pharmacyName = "Pharmacy",
-            phoneNumber = "1234567890",
-            pharmacyId = "ph1",
-            isProfileComplete = true,
-            avatarUrl = "http://avatar",
-            notificationsEnabled = false,
-            language = "en",
-            timezone = "UTC"
-        )
-        assertNull(r.terminalId)
     }
 
     @Test
@@ -89,6 +69,5 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.component8())
         assertEquals("en", r.component9())
         assertEquals("UTC", r.component10())
-        assertEquals("term1", r.component11())
     }
 }
