@@ -5,9 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 // Updated for the new both-identifiers layout (design plan §2.3):
-// - Rx and drug code BOTH appear when present ("Rx 7654321-2  •  NDC 123").
+// - Rx, bucket (US only), and drug code BOTH appear when present.
 // - NDC no longer "stands in" for a missing Rx — it renders alongside.
-// - Schedule code and bucket moved to status pills; they no longer appear here.
+// - Schedule code moved to status pills; it no longer appears here.
 // - A missing part is dropped with no dangling bullet.
 class DrugIdentifierLineTest {
 
@@ -32,9 +32,9 @@ class DrugIdentifierLineTest {
     private fun DrugCountRowData.line() = buildIdentifierLine(region = Region.US, rxLabel = { "Rx $it" }, ndcLabel = { "NDC $it" })
 
     @Test
-    fun `rx and ndc both present — both render`() {
+    fun `rx and ndc both present — both render with bucket for US`() {
         assertEquals(
-            "Rx 7654321-2  •  NDC 123",
+            "Rx 7654321-2  •  340B  •  NDC 123",
             row(rxNo = "7654321", refillNo = "2", ndc = "123", bucketId = "340B", drugType = "cii").line(),
         )
     }
@@ -45,17 +45,17 @@ class DrugIdentifierLineTest {
     }
 
     @Test
-    fun `ndc alone when rx is absent`() {
-        assertEquals("NDC 123", row(rxNo = " ", ndc = "123", bucketId = "340B").line())
+    fun `ndc alone when rx is absent — bucket shown for US`() {
+        assertEquals("340B  •  NDC 123", row(rxNo = " ", ndc = "123", bucketId = "340B").line())
     }
 
     @Test
-    fun `ndc is trimmed`() {
-        assertEquals("NDC 123", row(ndc = " 123 ", bucketId = " 340B ").line())
+    fun `ndc is trimmed — bucket is trimmed too`() {
+        assertEquals("340B  •  NDC 123", row(ndc = " 123 ", bucketId = " 340B ").line())
     }
 
     @Test
-    fun `rx alone when ndc is absent — bucket and schedule code omitted`() {
+    fun `rx alone when ndc and bucket are absent — schedule code omitted`() {
         assertEquals("Rx 1", row(rxNo = "1", bucketId = " ", drugType = "BRAND").line())
     }
 

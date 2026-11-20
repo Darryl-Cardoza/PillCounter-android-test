@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,8 +86,8 @@ data class DrugCountRowData(
 
 private const val IdentifierLineSeparator = "  •  "
 
-// Second line of a drug row: "Rx 7654321-2  •  NDC 00628115".
-// Both Rx and drug code render when present. Schedule code and bucket moved to status pills.
+// Second line of a drug row: "Rx 7654321-2  •  340B  •  NDC 00628115".
+// Rx, bucket, and drug code render when present. Schedule code moved to status pills.
 // Missing parts are dropped with no dangling bullet.
 internal fun DrugCountRowData.buildIdentifierLine(
     region: Region,
@@ -96,8 +97,9 @@ internal fun DrugCountRowData.buildIdentifierLine(
     val rx = rxNo.trimmedOrNull()
     val ndcValue = ndc.trimmedOrNull()
     val rxPart = rx?.let { rxLabel(listOfNotNull(it, refillNo.trimmedOrNull()).joinToString("-")) }
+    val bucket = bucketId.trimmedOrNull()?.takeIf { region.showsBucket }
     val ndcPart = ndcValue?.let { ndcLabel(it) }
-    return listOfNotNull(rxPart, ndcPart).joinToString(IdentifierLineSeparator)
+    return listOfNotNull(rxPart, bucket, ndcPart).joinToString(IdentifierLineSeparator)
 }
 
 // Trimmed value, or null when missing or blank.
@@ -244,7 +246,7 @@ internal fun StatusPillRow(
         // High Priority → error (red)
         if (data.isHighPriority) {
             StatusPill(
-                text = "High Priority",
+                text = stringResource(R.string.kpi_high_priority),
                 icon = Icons.Outlined.PriorityHigh,
                 tint = status.error,
                 fill = status.errorSubtle,
@@ -253,7 +255,7 @@ internal fun StatusPillRow(
         // Hazardous → warning (amber)
         if (data.isHazardous) {
             StatusPill(
-                text = "Hazardous",
+                text = stringResource(R.string.kpi_hazardous),
                 icon = Icons.Outlined.WarningAmber,
                 tint = status.warning,
                 fill = status.warningSubtle,
@@ -261,7 +263,7 @@ internal fun StatusPillRow(
         }
         // Controlled/DEA → secondary (theme)
         if (data.isControlled) {
-            val scheduleText = data.scheduleCode?.takeIf { it.isNotEmpty() } ?: "Controlled"
+            val scheduleText = data.scheduleCode?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.kpi_cont_drugs)
             StatusPill(
                 text = scheduleText,
                 icon = Icons.Outlined.Shield,
@@ -385,6 +387,17 @@ fun DrugCountRow(
                     if (idLine.isNotEmpty()) {
                         Text(
                             text = idLine,
+                            fontSize = responsiveSp(7.5.sp),
+                            lineHeight = lineHeightResponsiveSp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppTheme.extendedColors.textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (data.date.isNotEmpty()) {
+                        Text(
+                            text = data.date,
                             fontSize = responsiveSp(7.5.sp),
                             lineHeight = lineHeightResponsiveSp,
                             fontWeight = FontWeight.Medium,

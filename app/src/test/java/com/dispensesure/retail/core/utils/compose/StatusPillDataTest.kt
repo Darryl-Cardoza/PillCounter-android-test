@@ -1,5 +1,6 @@
 package com.dispensesure.retail.core.utils.compose
 
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -108,7 +109,7 @@ class StatusPillDataTest {
             errorSubtle = androidx.compose.ui.graphics.Color(0xFFFFF4F2),
         )
         // Values match design plan §3.11 light-mode tokens
-        assertEquals(0xFF714E03, sc.warning.value.toLong() and 0xFFFFFFFFL)
-        assertEquals(0xFFB60413, sc.error.value.toLong() and 0xFFFFFFFFL)
+        assertEquals(0xFF714E03, sc.warning.toArgb().toLong() and 0xFFFFFFFFL)
+        assertEquals(0xFFB60413, sc.error.toArgb().toLong() and 0xFFFFFFFFL)
     }
 }
