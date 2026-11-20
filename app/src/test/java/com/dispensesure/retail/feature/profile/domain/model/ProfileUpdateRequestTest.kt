@@ -18,10 +18,7 @@ class ProfileUpdateRequestTest {
         avatarUrl = "http://avatar",
         notificationsEnabled = false,
         language = "en",
-        timezone = "UTC",
-        pharmacyType = "retail",
-        country = "US",
-        state = "CA"
+        timezone = "UTC"
     )
 
     @Test
@@ -37,9 +34,9 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.notificationsEnabled)
         assertEquals("en", r.language)
         assertEquals("UTC", r.timezone)
-        assertEquals("retail", r.pharmacyType)
-        assertEquals("US", r.country)
-        assertEquals("CA", r.state)
+        assertNull(r.pharmacyType)
+        assertNull(r.country)
+        assertNull(r.state)
     }
 
     @Test
@@ -95,8 +92,5 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.component8())
         assertEquals("en", r.component9())
         assertEquals("UTC", r.component10())
-        assertEquals("retail", r.component11())  // pharmacyType
-        assertEquals("US", r.component12())      // country
-        assertEquals("CA", r.component13())      // state
     }
 }
