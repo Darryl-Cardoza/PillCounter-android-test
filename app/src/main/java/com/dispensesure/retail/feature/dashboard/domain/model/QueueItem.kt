@@ -27,6 +27,8 @@ sealed class QueueItem {
         val isHazardous: Boolean,
         val isHighPriority: Boolean,
         val isControlled: Boolean,
+        val patientFName: String? = null,
+        val patientLName: String? = null,
     ) : QueueItem() {
         override val createdAt: Long get() = txn.createdAt
         override val bucketId: String? get() = txn.bucketId

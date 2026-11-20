@@ -8,6 +8,7 @@ import com.dispensesure.retail.core.analytics.store.AnalyticsCountedEntity
 import com.dispensesure.retail.core.analytics.store.DailyAnalyticsDao
 import com.dispensesure.retail.core.analytics.store.DailyAnalyticsEntity
 import com.dispensesure.retail.core.room.dao.DekVersionDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.StockBottleInfoDao
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
@@ -20,6 +21,7 @@ import com.dispensesure.retail.core.room.dao.UserDao
 import com.dispensesure.retail.core.room.di.StockBatchConverters
 import com.dispensesure.retail.core.room.di.StringListConverter
 import com.dispensesure.retail.core.room.models.DekVersionEntity
+import com.dispensesure.retail.core.room.models.DispenseTxnPhiEntity
 import com.dispensesure.retail.core.room.models.StockBatchEntity
 import com.dispensesure.retail.core.room.models.StockBottleInfoEntity
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
@@ -66,8 +68,9 @@ import com.dispensesure.retail.core.room.models.UserEntity
         DekVersionEntity::class,
         DailyAnalyticsEntity::class,
         AnalyticsCountedEntity::class,
+        DispenseTxnPhiEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(
@@ -111,4 +114,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** DAO for the analytics dedup table ([AnalyticsCountedEntity]). */
     abstract fun analyticsCountedDao(): AnalyticsCountedDao
+
+    /** DAO for PHI data ([DispenseTxnPhiEntity]). Written only when PHI is enabled. */
+    abstract fun dispenseTxnPhiDao(): DispenseTxnPhiDao
 }

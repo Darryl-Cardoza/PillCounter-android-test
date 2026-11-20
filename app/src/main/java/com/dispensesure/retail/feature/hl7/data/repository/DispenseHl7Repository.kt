@@ -23,10 +23,12 @@ import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.region.wording
 import com.dispensesure.retail.core.room.dao.DispenseCountDao
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.room.models.DispenseCountEntity
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
+import com.dispensesure.retail.core.room.models.DispenseTxnPhiEntity
 import com.dispensesure.retail.core.room.models.enums.CountStatus
 import com.dispensesure.retail.core.room.models.enums.TxnPriority
 import com.dispensesure.retail.core.scanning.data.DrugResolver
@@ -77,6 +79,7 @@ class DispenseHl7Repository @Inject constructor(
     private val drugMasterDao: DrugMasterDao,
     private val locationProvider: LocationProvider,
     private val dispenseTxnDao: DispenseTxnDao,
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao,
     private val dispenseCountDao: DispenseCountDao,
     private val preferenceHelper: PreferenceHelper,
     private val hl7MessageSender: Hl7MessageSender,
@@ -608,7 +611,6 @@ class DispenseHl7Repository @Inject constructor(
             txnId = existing.txnId
             logger.i("ZDR $label: updated existing txnId=$txnId orderKey=$resolvedKey ndc=$ndc")
         } else {
-            val phiEnabled = preferenceHelper.isPhiEnabled()
             val txn = DispenseTxnEntity(
                 userLocalId = preferenceHelper.getLocalId(),
                 drugId = drugId,
@@ -623,12 +625,40 @@ class DispenseHl7Repository @Inject constructor(
                 priority = priority,
                 hl7MessageControlId = messageControlId,
                 hl7SequenceNumber = sequenceNumber,
-                patientFName = zdr.patientGivenName.trim().takeIf { it.isNotEmpty() && phiEnabled },
-                patientLName = zdr.patientFamilyName.trim().takeIf { it.isNotEmpty() && phiEnabled },
+                sigDirections = zdr.dispensingInstructions.trim().takeIf { it.isNotEmpty() },
+                frequencyCode = zdr.repeatPattern.trim().takeIf { it.isNotEmpty() },
+                refillsRemaining = zdr.refillsAllowed.trim().toIntOrNull(),
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
             logger.i("ZDR $label: created txnId=$txnId hl7MessageControlId=$messageControlId orderKey=$resolvedKey ndc=$ndc")
             logPacketTxnCreated(txnId, txn, ndc)
+        }
+        if (preferenceHelper.isPhiEnabled()) {
+            val patFName = zdr.patientGivenName.trim().takeIf { it.isNotEmpty() }
+            val patLName = zdr.patientFamilyName.trim().takeIf { it.isNotEmpty() }
+            val patDob = zdr.patientDateOfBirth.trim().takeIf { it.isNotEmpty() }
+            val patPhone = zdr.patientPhone.trim().takeIf { it.isNotEmpty() }
+            val presFName = zdr.prescriberGivenName.trim().takeIf { it.isNotEmpty() }
+            val presLName = zdr.prescriberFamilyName.trim().takeIf { it.isNotEmpty() }
+            val presId = zdr.prescriberId.trim().takeIf { it.isNotEmpty() }
+            val presDea = zdr.prescriberDeaNumber.trim().takeIf { it.isNotEmpty() }
+            val facility = zdr.clinicName.trim().takeIf { it.isNotEmpty() }
+            val phiHasData = listOf(patFName, patLName, patDob, patPhone, presFName, presLName,
+                presId, presDea, facility).any { it != null }
+            if (phiHasData) {
+                dispenseTxnPhiDao.upsert(DispenseTxnPhiEntity(
+                    txnId = txnId,
+                    patientFName = patFName,
+                    patientLName = patLName,
+                    patientDob = patDob,
+                    patientPhone = patPhone,
+                    prescriberFName = presFName,
+                    prescriberLName = presLName,
+                    prescriberId = presId,
+                    prescriberDea = presDea,
+                    facilityName = facility,
+                ))
+            }
         }
 
         notifier.show(

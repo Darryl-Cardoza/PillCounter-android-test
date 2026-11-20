@@ -13,6 +13,7 @@ import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.DispenseCountDao
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
 import com.dispensesure.retail.core.room.models.DispenseCountEntity
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
@@ -83,6 +84,7 @@ class DispenseHl7RepositoryTest {
     private lateinit var drugMasterDao: DrugMasterDao
     private lateinit var locationProvider: LocationProvider
     private lateinit var dispenseTxnDao: DispenseTxnDao
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao = mockk(relaxed = true)
     private lateinit var dispenseCountDao: DispenseCountDao
     private lateinit var preferenceHelper: PreferenceHelper
     private lateinit var hl7MessageSender: Hl7MessageSender
@@ -131,6 +133,7 @@ class DispenseHl7RepositoryTest {
         drugMasterDao = drugMasterDao,
         locationProvider = locationProvider,
         dispenseTxnDao = dispenseTxnDao,
+        dispenseTxnPhiDao = dispenseTxnPhiDao,
         dispenseCountDao = dispenseCountDao,
         preferenceHelper = preferenceHelper,
         hl7MessageSender = hl7MessageSender,

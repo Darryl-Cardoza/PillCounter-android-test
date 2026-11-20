@@ -16,6 +16,7 @@ import com.dispensesure.retail.core.models.ApiResponse
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.UserDao
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
@@ -88,6 +89,7 @@ class DashboardViewModelTest {
     private lateinit var operatorNameProvider: OperatorNameProvider
     private lateinit var stockBatchDao: StockBatchDao
     private lateinit var dispenseTxnDao: DispenseTxnDao
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao = mockk(relaxed = true)
     private lateinit var hl7EventHandler: Hl7EventHandler
     private lateinit var hl7ServiceManager: Hl7ServiceManager
     private lateinit var deviceKeyProvider: DeviceKeyProvider
@@ -168,6 +170,7 @@ class DashboardViewModelTest {
         operatorNameProvider,
         stockBatchDao,
         dispenseTxnDao,
+        dispenseTxnPhiDao,
         hl7EventHandler,
         hl7ServiceManager,
         deviceKeyProvider,

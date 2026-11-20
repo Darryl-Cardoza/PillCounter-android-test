@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.utils.common.drugDisplayName
+import com.dispensesure.retail.core.utils.compose.PhiRxDetailsInlinePanel
+import com.dispensesure.retail.core.utils.compose.PhiRxDetailsSheet
 import com.dispensesure.retail.core.utils.compose.VerifyRxDetailsInlinePanel
 import com.dispensesure.retail.core.utils.compose.VerifyRxDetailsSheet
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowAction
@@ -53,7 +55,34 @@ fun BoxScope.RxScanStage(
         if (isTablet) 440.dp else 340.dp,
     )
 
-    if (!isLandscape) {
+    if (flowState.isPhiEnabled && !isLandscape) {
+        // PHI portrait sheet (ModalBottomSheet).
+        PhiRxDetailsSheet(
+            drugName = drugDisplayName(flowState.drugName),
+            quantity = flowState.qty.orEmpty(),
+            bucket = flowState.selectedBucketId,
+            ndcNumber = flowState.ndc,
+            rxNumber = flowState.rxNo.orEmpty(),
+            strength = flowState.ndcStrength.orEmpty(),
+            drugImage = flowState.drugImage,
+            sigDirections = flowState.sigDirections,
+            sigFrequencyCode = flowState.sigFrequencyCode,
+            sigRefillsRemaining = flowState.sigRefillsRemaining,
+            txnCreatedAt = flowState.txnCreatedAt,
+            patientFName = flowState.phiPatientFName,
+            patientLName = flowState.phiPatientLName,
+            patientDob = flowState.phiPatientDob,
+            patientPhone = flowState.phiPatientPhone,
+            prescriberFName = flowState.phiPrescriberFName,
+            prescriberLName = flowState.phiPrescriberLName,
+            prescriberDea = flowState.phiPrescriberDea,
+            prescriberLicenceNo = flowState.phiPrescriberLicenceNo,
+            facilityName = flowState.phiFacilityName,
+            onCancel = { onFlowAction(DispenseFlowAction.RxCancelled) },
+            onProceed = { onFlowAction(DispenseFlowAction.RxProceedTapped) },
+            dismissible = !FtueController.state.isActive,
+        )
+    } else if (!isLandscape) {
         VerifyRxDetailsSheet(
             drugName = drugDisplayName(flowState.drugName),
             quantity = flowState.qty.orEmpty(),
@@ -78,9 +107,6 @@ fun BoxScope.RxScanStage(
                 .width(inlinePanelWidth)
                 .offset { IntOffset(panelDragPx.roundToInt(), 0) }
                 .background(Color.Transparent)
-                // The panel tracks the finger; releasing past the
-                // threshold cancels, anything shorter snaps back. Gives
-                // landscape the same escape as the portrait sheet.
                 .pointerInput(Unit) {
                     val dismissPx = INLINE_PANEL_DISMISS_DRAG.toPx()
                     detectHorizontalDragGestures(
@@ -97,18 +123,46 @@ fun BoxScope.RxScanStage(
                     }
                 }
         ) {
-            VerifyRxDetailsInlinePanel(
-                drugName = drugDisplayName(flowState.drugName),
-                quantity = flowState.qty.orEmpty(),
-                bucket = flowState.selectedBucketId,
-                ndcNumber = flowState.ndc,
-                rxNumber = flowState.rxNo.orEmpty(),
-                strength = flowState.ndcStrength.orEmpty(),
-                onCancel = { onFlowAction(DispenseFlowAction.RxCancelled) },
-                onProceed = { onFlowAction(DispenseFlowAction.RxProceedTapped) },
-                modifier = Modifier.fillMaxSize(),
-                drugImage = flowState.drugImage
-            )
+            if (flowState.isPhiEnabled) {
+                PhiRxDetailsInlinePanel(
+                    drugName = drugDisplayName(flowState.drugName),
+                    quantity = flowState.qty.orEmpty(),
+                    bucket = flowState.selectedBucketId,
+                    ndcNumber = flowState.ndc,
+                    rxNumber = flowState.rxNo.orEmpty(),
+                    strength = flowState.ndcStrength.orEmpty(),
+                    drugImage = flowState.drugImage,
+                    sigDirections = flowState.sigDirections,
+                    sigFrequencyCode = flowState.sigFrequencyCode,
+                    sigRefillsRemaining = flowState.sigRefillsRemaining,
+                    txnCreatedAt = flowState.txnCreatedAt,
+                    patientFName = flowState.phiPatientFName,
+                    patientLName = flowState.phiPatientLName,
+                    patientDob = flowState.phiPatientDob,
+                    patientPhone = flowState.phiPatientPhone,
+                    prescriberFName = flowState.phiPrescriberFName,
+                    prescriberLName = flowState.phiPrescriberLName,
+                    prescriberDea = flowState.phiPrescriberDea,
+                    prescriberLicenceNo = flowState.phiPrescriberLicenceNo,
+                    facilityName = flowState.phiFacilityName,
+                    onCancel = { onFlowAction(DispenseFlowAction.RxCancelled) },
+                    onProceed = { onFlowAction(DispenseFlowAction.RxProceedTapped) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                VerifyRxDetailsInlinePanel(
+                    drugName = drugDisplayName(flowState.drugName),
+                    quantity = flowState.qty.orEmpty(),
+                    bucket = flowState.selectedBucketId,
+                    ndcNumber = flowState.ndc,
+                    rxNumber = flowState.rxNo.orEmpty(),
+                    strength = flowState.ndcStrength.orEmpty(),
+                    onCancel = { onFlowAction(DispenseFlowAction.RxCancelled) },
+                    onProceed = { onFlowAction(DispenseFlowAction.RxProceedTapped) },
+                    modifier = Modifier.fillMaxSize(),
+                    drugImage = flowState.drugImage,
+                )
+            }
         }
     }
 }

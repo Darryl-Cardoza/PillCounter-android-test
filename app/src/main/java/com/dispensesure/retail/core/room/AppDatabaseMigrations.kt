@@ -105,6 +105,110 @@ object AppDatabaseMigrations {
         }
     }
 
+    /**
+     * v11 → v12:
+     * 1. Creates `dispense_txn_phi` to hold PHI (patient + prescriber) separately from the
+     *    transaction record so the two concerns can be managed independently.
+     * 2. Migrates existing `patientFName`/`patientLName` rows from `dispense_txn` into the new
+     *    PHI table.
+     * 3. Recreates `dispense_txn` without the two PHI columns and adds four new non-PHI columns:
+     *    `sigDirections`, `frequencyCode`, `refillsRemaining`.
+     */
+    val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // 1. Create the PHI table
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `dispense_txn_phi` (" +
+                    "`txnId` INTEGER NOT NULL, " +
+                    "`patientFName` TEXT, " +
+                    "`patientLName` TEXT, " +
+                    "`patientDob` TEXT, " +
+                    "`patientPhone` TEXT, " +
+                    "`prescriberFName` TEXT, " +
+                    "`prescriberLName` TEXT, " +
+                    "`prescriberId` TEXT, " +
+                    "`prescriberDea` TEXT, " +
+                    "`facilityName` TEXT, " +
+                    "PRIMARY KEY(`txnId`), " +
+                    "FOREIGN KEY(`txnId`) REFERENCES `dispense_txn`(`txnId`) ON DELETE CASCADE" +
+                ")"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `idx_dispense_txn_phi_txnId` " +
+                    "ON `dispense_txn_phi` (`txnId`)"
+            )
+
+            // 2. Migrate existing patient name data into the PHI table
+            db.execSQL(
+                "INSERT INTO `dispense_txn_phi` (`txnId`, `patientFName`, `patientLName`) " +
+                    "SELECT `txnId`, `patientFName`, `patientLName` FROM `dispense_txn` " +
+                    "WHERE `patientFName` IS NOT NULL OR `patientLName` IS NOT NULL"
+            )
+
+            // 3. Recreate dispense_txn: drop patientFName/patientLName, add non-PHI columns.
+            //    SQLite cannot DROP columns so a full table recreate is required.
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `dispense_txn_new` (" +
+                    "`txnId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`userLocalId` INTEGER, " +
+                    "`drugId` INTEGER, " +
+                    "`targetCount` INTEGER, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`note` TEXT, " +
+                    "`isSubstitute` INTEGER NOT NULL, " +
+                    "`rxNo` TEXT, " +
+                    "`refillNo` TEXT, " +
+                    "`isDeleted` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, " +
+                    "`isComingFromHL7` INTEGER, " +
+                    "`isSynced` INTEGER, " +
+                    "`isNdcVerified` INTEGER, " +
+                    "`bucketId` TEXT, " +
+                    "`substitutedDrugId` INTEGER, " +
+                    "`workflowStep` TEXT, " +
+                    "`priority` TEXT, " +
+                    "`isGlovesPresent` INTEGER NOT NULL, " +
+                    "`hazardousTrayDetected` INTEGER, " +
+                    "`hl7MessageControlId` TEXT, " +
+                    "`hl7SequenceNumber` TEXT, " +
+                    "`transactionOrderId` TEXT, " +
+                    "`bottlesJson` TEXT, " +
+                    "`operatorFirstName` TEXT, " +
+                    "`operatorLastName` TEXT, " +
+                    "`sigDirections` TEXT, " +
+                    "`frequencyCode` TEXT, " +
+                    "`refillsRemaining` INTEGER, " +
+                    "FOREIGN KEY(`userLocalId`) REFERENCES `users`(`localId`) ON UPDATE NO ACTION ON DELETE SET NULL, " +
+                    "FOREIGN KEY(`drugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL, " +
+                    "FOREIGN KEY(`substitutedDrugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL" +
+                ")"
+            )
+            db.execSQL(
+                "INSERT INTO `dispense_txn_new` (" +
+                    "txnId, userLocalId, drugId, targetCount, status, note, isSubstitute, " +
+                    "rxNo, refillNo, isDeleted, createdAt, updatedAt, " +
+                    "isComingFromHL7, isSynced, isNdcVerified, bucketId, substitutedDrugId, " +
+                    "workflowStep, priority, isGlovesPresent, hazardousTrayDetected, " +
+                    "hl7MessageControlId, hl7SequenceNumber, transactionOrderId, bottlesJson, " +
+                    "operatorFirstName, operatorLastName" +
+                ") SELECT " +
+                    "txnId, userLocalId, drugId, targetCount, status, note, isSubstitute, " +
+                    "rxNo, refillNo, isDeleted, createdAt, updatedAt, " +
+                    "isComingFromHL7, isSynced, isNdcVerified, bucketId, substitutedDrugId, " +
+                    "workflowStep, priority, isGlovesPresent, hazardousTrayDetected, " +
+                    "hl7MessageControlId, hl7SequenceNumber, transactionOrderId, bottlesJson, " +
+                    "operatorFirstName, operatorLastName " +
+                "FROM `dispense_txn`"
+            )
+            db.execSQL("DROP TABLE `dispense_txn`")
+            db.execSQL("ALTER TABLE `dispense_txn_new` RENAME TO `dispense_txn`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `idx_dispense_txn_userLocalId` ON `dispense_txn` (`userLocalId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `idx_dispense_txn_drugId` ON `dispense_txn` (`drugId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `idx_dispense_txn_substitutedDrugId` ON `dispense_txn` (`substitutedDrugId`)")
+        }
+    }
+
     /** v9 → v10: adds `daily_analytics` and `analytics_counted`. No existing table changes. */
     val MIGRATION_9_10 = object : Migration(9, 10) {
         override fun migrate(db: SupportSQLiteDatabase) {

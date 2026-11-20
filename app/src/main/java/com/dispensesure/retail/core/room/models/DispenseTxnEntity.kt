@@ -20,13 +20,14 @@ import com.dispensesure.retail.core.room.models.enums.TxnPriority
  * @property drugId       FK to [DrugMasterEntity.drugId]. Null if the drug is deleted (type must match parent: Long?).
  * @property targetCount  Expected/target count for reconciliation.
  * @property status       Transaction status (requires a TypeConverter).
- * @property note         Free-form note for the transaction.
- * @property isSubstitute Whether a substitute drug was used.
- * @property rxNo         Prescription number.
- * @property refillNo     Refill number or code.
- * @property patientFName Patient given (first) name — stored only when PHI is enabled.
- * @property patientLName Patient family (last) name — stored only when PHI is enabled.
- * @property isDeleted    Soft-delete flag.
+ * @property note              Free-form note for the transaction.
+ * @property isSubstitute      Whether a substitute drug was used.
+ * @property rxNo              Prescription number.
+ * @property refillNo          Refill number or code.
+ * @property sigDirections     SIG / dispensing instructions from the PMS order.
+ * @property frequencyCode     Frequency code (e.g. "BID", "QD") — how many times per day.
+ * @property refillsRemaining  Refills the patient still has (RXE-14/16 / ZDR refillsAllowed).
+ * @property isDeleted         Soft-delete flag.
  * @property createdAt    Creation timestamp (epoch millis).
  * @property updatedAt    Last update timestamp (epoch millis).
  */
@@ -74,8 +75,9 @@ data class DispenseTxnEntity(
     val isSubstitute: Boolean = false,
     val rxNo: String? = null,
     val refillNo: String? = null,
-    val patientFName: String? = null,
-    val patientLName: String? = null,
+    val sigDirections: String? = null,
+    val frequencyCode: String? = null,
+    val refillsRemaining: Int? = null,
     val isDeleted: Boolean = false,
 
     val createdAt: Long = System.currentTimeMillis(),

@@ -87,7 +87,7 @@ import java.io.File
  * dialog windows that wouldn't otherwise honor it.
  */
 @Composable
-fun HideSystemBarsInCurrentWindow() {
+internal fun HideSystemBarsInCurrentWindow() {
     val view = LocalView.current
     androidx.compose.runtime.SideEffect {
         val window: android.view.Window =
@@ -280,7 +280,7 @@ fun VerifyRxDetailsSheet(
  * For Popup the LocalView shares the Activity window, so this becomes a no-op there.
  */
 @Composable
-private fun HideSystemNavBar() {
+internal fun HideSystemNavBar() {
     val view = LocalView.current
     DisposableEffect(Unit) {
         // Find the Window that owns *this* view (the sheet/dialog/popup window).
@@ -1154,7 +1154,7 @@ private fun DetailsGrid(
 }
 
 @Composable
-private fun DetailTilesRow(
+internal fun DetailTilesRow(
     quantity: String,
     drugImage: String,
     strength: String,

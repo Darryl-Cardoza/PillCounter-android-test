@@ -12,6 +12,7 @@ import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
 import com.dispensesure.retail.core.room.models.dtos.OrderReleaseResult
@@ -52,6 +53,7 @@ class Hl7OrderProcessorTest {
 
     private val context: Context = mockk(relaxed = true)
     private val dispenseTxnDao: DispenseTxnDao = mockk(relaxed = true)
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao = mockk(relaxed = true)
     private val drugMasterDao: DrugMasterDao = mockk(relaxed = true)
     private val preferenceHelper: PreferenceHelper = mockk(relaxed = true)
     private val drugRepository: DrugRepository = mockk(relaxed = true)
@@ -75,7 +77,7 @@ class Hl7OrderProcessorTest {
         coEvery { dispenseTxnDao.getMostRecentByRxNo(any()) } returns null
 
         processor = Hl7OrderProcessor(
-            context, dispenseTxnDao, preferenceHelper,
+            context, dispenseTxnDao, dispenseTxnPhiDao, preferenceHelper,
             Hl7DrugResolver(
                 context,
                 DrugResolver(drugMasterDao, drugRepository, drugImageDownloader, regionProvider),

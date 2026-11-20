@@ -19,11 +19,29 @@ object PhiRedactor {
     private val CREDIT_CARD = Regex("""\b(?:\d[ -]?){13,16}\d\b""")
     private val PHONE = Regex("""\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b""")
 
+    // PHI field patterns — matches key=value pairs in log messages produced by this app.
+    // These catch accidental interpolation of PHI field names with their values.
+    private val PHI_FIELDS = Regex(
+        """(?:patientFName|patientLName|patientDob|patientPhone|""" +
+        """prescriberFName|prescriberLName|prescriberId|prescriberDea|""" +
+        """prescriberLicenceNo|licenceAuthority|facilityName)\s*=\s*\S+""",
+        RegexOption.IGNORE_CASE
+    )
+
+    // ISO-8601 date of birth pattern (YYYYMMDD or YYYY-MM-DD)
+    private val DOB = Regex("""\b(19|20)\d{2}[-/]?(0[1-9]|1[0-2])[-/]?(0[1-9]|[12]\d|3[01])\b""")
+
+    // US DEA number format: 2 letters + 7 digits
+    private val DEA_NUMBER = Regex("""\b[A-Z]{2}\d{7}\b""")
+
     /** Redacts every recognizable pattern in [text], most-specific pattern first. */
     fun redact(text: String): String =
         text
+            .replace(PHI_FIELDS, "***REDACTED-PHI***")
             .replace(EMAIL, "***REDACTED-EMAIL***")
             .replace(SSN, "***REDACTED-SSN***")
+            .replace(DEA_NUMBER, "***REDACTED-DEA***")
+            .replace(DOB, "***REDACTED-DOB***")
             .replace(CREDIT_CARD, "***REDACTED-CC***")
             .replace(PHONE, "***REDACTED-PHONE***")
 }

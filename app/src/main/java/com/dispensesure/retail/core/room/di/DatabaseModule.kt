@@ -8,6 +8,7 @@ import com.dispensesure.retail.core.room.AppDatabaseMigrations
 import com.dispensesure.retail.core.analytics.store.AnalyticsCountedDao
 import com.dispensesure.retail.core.analytics.store.DailyAnalyticsDao
 import com.dispensesure.retail.core.room.dao.DekVersionDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.StockBottleInfoDao
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
@@ -50,6 +51,7 @@ object DatabaseModule {
                 AppDatabaseMigrations.MIGRATION_8_9,
                 AppDatabaseMigrations.MIGRATION_9_10,
                 AppDatabaseMigrations.MIGRATION_10_11,
+                AppDatabaseMigrations.MIGRATION_11_12,
             )
             // Stock-count normalization (v3 → v4) restructures local tables; existing local
             // rows are disposable (synced to PMS), so recreate rather than migrate.
@@ -120,4 +122,8 @@ object DatabaseModule {
     /** Provides the [AnalyticsCountedDao]. */
     @Provides
     fun provideAnalyticsCountedDao(db: AppDatabase): AnalyticsCountedDao = db.analyticsCountedDao()
+
+    /** Provides the [DispenseTxnPhiDao]. */
+    @Provides
+    fun provideDispenseTxnPhiDao(db: AppDatabase): DispenseTxnPhiDao = db.dispenseTxnPhiDao()
 }
