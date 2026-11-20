@@ -19,6 +19,7 @@ class DashboardQueuesTest {
     private fun txn(
         txnId: Long,
         createdAt: Long = txnId,
+        updatedAt: Long = createdAt,
         drugType: String? = null,
         priority: TxnPriority? = null,
         isHazardous: Boolean = false,
@@ -29,6 +30,7 @@ class DashboardQueuesTest {
         drugType = drugType,
         bucketId = null,
         createdAt = createdAt,
+        updatedAt = updatedAt,
         targetCount = 10,
         bottlesJson = null,
         totalPillCount = 0,
@@ -41,18 +43,20 @@ class DashboardQueuesTest {
     private fun batch(
         batchId: Long,
         createdAt: Long = batchId,
+        updatedAt: Long = createdAt,
         status: BatchStatus = BatchStatus.INPROGRESS,
         requestIdFromPMS: String? = null,
     ) = BatchSummaryDto(
         batchId = batchId,
         createdAt = createdAt,
+        updatedAt = updatedAt,
         uniqueNdcCount = 1,
         status = status.name,
         bucketId = null,
         requestIdFromPMS = requestIdFromPMS,
     )
 
-    private fun completedTxn(txnId: Long, createdAt: Long) = DispenseTxnSummary(
+    private fun completedTxn(txnId: Long, createdAt: Long, updatedAt: Long = createdAt) = DispenseTxnSummary(
         txnId = txnId,
         status = CountStatus.COMPLETED,
         pillCount = 7,
@@ -60,6 +64,7 @@ class DashboardQueuesTest {
         ndc = "ndc$txnId",
         bottlesJson = null,
         createdAt = createdAt,
+        updatedAt = updatedAt,
         targetCount = 10,
         note = null,
         bucketId = null,
@@ -204,9 +209,37 @@ class DashboardQueuesTest {
     }
 
     @Test
-    fun `pending inventory is sorted oldest first`() {
-        val items = listOf(batch(1, createdAt = 9), batch(2, createdAt = 3)).toPendingInventoryItems()
+    fun `pending inventory is sorted newest updated first`() {
+        val items = listOf(batch(1, createdAt = 9), batch(2, createdAt = 3, updatedAt = 20)).toPendingInventoryItems()
         assertEquals(listOf(2L, 1L), items.batchIds())
+    }
+
+    @Test
+    fun `pending inventory ties on updatedAt break by id descending`() {
+        val items = listOf(batch(1, updatedAt = 5), batch(2, updatedAt = 5)).toPendingInventoryItems()
+        assertEquals(listOf(2L, 1L), items.batchIds())
+    }
+
+    @Test
+    fun `recent activity sorts by updatedAt and a later edit moves an older txn above a newer one`() {
+        val items = recentActivityItems(
+            dispenses = listOf(completedTxn(20, createdAt = 1, updatedAt = 50), completedTxn(21, createdAt = 9, updatedAt = 9)),
+            batches = listOf(batch(30, createdAt = 2, updatedAt = 30, status = BatchStatus.COMPLETED)),
+            region = Region.US,
+        )
+
+        assertEquals(listOf(50L, 30L, 9L), items.map { it.updatedAt })
+    }
+
+    @Test
+    fun `recent activity ties on updatedAt break by id descending`() {
+        val items = recentActivityItems(
+            dispenses = listOf(completedTxn(20, createdAt = 1, updatedAt = 5)),
+            batches = listOf(batch(30, updatedAt = 5, status = BatchStatus.COMPLETED)),
+            region = Region.US,
+        )
+
+        assertEquals(listOf(30L, 20L), items.map { it.id })
     }
 
     @Test
@@ -220,7 +253,7 @@ class DashboardQueuesTest {
             region = Region.US,
         )
 
-        assertEquals(listOf(6L, 5L), items.map { it.createdAt })
+        assertEquals(listOf(6L, 5L), items.map { it.updatedAt })
         val row = items.filterIsInstance<QueueItem.Dispense>().single()
         assertEquals("/img/20.webp", row.txn.drugImagePath)
         assertEquals("35 mg/1", row.txn.strength)

@@ -414,7 +414,7 @@ internal fun ScaffoldQueueList(
 
                 is QueueItem.Inventory -> BatchHistoryRow(
                     title = item.batch.batchId.toString(),
-                    dateTime = item.batch.createdAt.toFormattedDate(LocalRegion.current),
+                    dateTime = item.batch.updatedAt.toFormattedDate(LocalRegion.current),
                     bucketId = item.batch.bucketId,
                     count = item.batch.uniqueNdcCount.toString(),
                     isPrescription = item.batch.requestIdFromPMS != null,
@@ -431,7 +431,7 @@ internal fun QueueItem.Dispense.toDrugCountRowData(region: Region) = DrugCountRo
     ndc = txn.ndc,
     drugType = txn.drugType,
     drugName = txn.drugName.orEmpty(),
-    date = txn.createdAt.toFormattedDate(region),
+    date = txn.updatedAt.toFormattedDate(region),
     bucketId = txn.bucketId,
     targetCount = txn.targetCount ?: 0,
     strength = txn.strength,

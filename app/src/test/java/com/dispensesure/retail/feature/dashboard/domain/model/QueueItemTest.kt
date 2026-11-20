@@ -63,7 +63,8 @@ class QueueItemTest {
         assertTrue(item.isHazardous)
         assertFalse(item.isHighPriority)
         assertTrue(item.isControlled)
-        assertEquals(t.createdAt, item.createdAt)
+        assertEquals(t.updatedAt, item.updatedAt)
+        assertEquals(t.txnId, item.id)
         assertEquals(t.bucketId, item.bucketId)
     }
 
@@ -120,7 +121,8 @@ class QueueItemTest {
         val item = QueueItem.Inventory(batch = b)
 
         assertSame(b, item.batch)
-        assertEquals(b.createdAt, item.createdAt)
+        assertEquals(b.updatedAt, item.updatedAt)
+        assertEquals(b.batchId, item.id)
         assertEquals(b.bucketId, item.bucketId)
     }
 

@@ -116,8 +116,8 @@ interface StockBatchDao {
      * @param batchId The ID of the batch to soft-delete.
      * @return The number of rows affected.
      */
-    @Query("UPDATE stock_batch SET isDeleted = 1 WHERE batchId = :batchId")
-    suspend fun softDelete(batchId: Long): Int
+    @Query("UPDATE stock_batch SET isDeleted = 1, updatedAt = :now WHERE batchId = :batchId")
+    suspend fun softDelete(batchId: Long, now: Long = System.currentTimeMillis()): Int
 
     /**
      * Hard-deletes a batch row — tutorial-created batches only. `stock_txn`/`stock_bottle_info` use
@@ -132,11 +132,11 @@ interface StockBatchDao {
      * @param batchId The ID of the batch to complete.
      * @return The number of rows affected.
      */
-    @Query("UPDATE stock_batch SET status = 'COMPLETED', endDateTime = :endDateTime WHERE batchId = :batchId")
-    suspend fun markAsCompleted(batchId: Long, endDateTime: Long = System.currentTimeMillis()): Int
+    @Query("UPDATE stock_batch SET status = 'COMPLETED', endDateTime = :endDateTime, updatedAt = :now WHERE batchId = :batchId")
+    suspend fun markAsCompleted(batchId: Long, endDateTime: Long = System.currentTimeMillis(), now: Long = endDateTime): Int
 
-    @Query("UPDATE stock_batch SET note = :note WHERE batchId = :batchId")
-    suspend fun updateNote(batchId: Long, note: String?): Int
+    @Query("UPDATE stock_batch SET note = :note, updatedAt = :now WHERE batchId = :batchId")
+    suspend fun updateNote(batchId: Long, note: String?, now: Long = System.currentTimeMillis()): Int
 
     // ────────────────────────────── Utility ──────────────────────────────
 
@@ -185,7 +185,7 @@ interface StockBatchDao {
 
     @Query("""
         UPDATE stock_batch
-        SET isDeleted = 1
+        SET isDeleted = 1, updatedAt = :now
         WHERE isDeleted = 0
           AND startDateTime BETWEEN :start AND :end
           AND region = :region
@@ -201,7 +201,8 @@ interface StockBatchDao {
         isCompleted: Boolean?,
         region: Region,
         completedStatus: BatchStatus = BatchStatus.COMPLETED,
-        inProgressStatus: BatchStatus = BatchStatus.INPROGRESS
+        inProgressStatus: BatchStatus = BatchStatus.INPROGRESS,
+        now: Long = System.currentTimeMillis()
     )
 
     /**
@@ -216,6 +217,7 @@ interface StockBatchDao {
     SELECT
         b.batchId,
         b.startDateTime AS createdAt,
+        b.updatedAt AS updatedAt,
         b.status AS status,
         b.bucketId AS bucketId,
         b.requestIdFromPMS AS requestIdFromPMS,
@@ -243,6 +245,7 @@ interface StockBatchDao {
     SELECT
         b.batchId,
         b.startDateTime AS createdAt,
+        b.updatedAt AS updatedAt,
         b.status AS status,
         b.bucketId AS bucketId,
         b.requestIdFromPMS AS requestIdFromPMS,
@@ -257,12 +260,14 @@ interface StockBatchDao {
       AND b.isSynced = 0
       AND b.region = :region
     GROUP BY b.batchId
-    ORDER BY b.startDateTime DESC
+    ORDER BY b.updatedAt DESC, b.batchId DESC
+    LIMIT :limit
     """
     )
     fun observeUnsyncedCompletedBatches(
         region: Region,
-        completedStatus: BatchStatus = BatchStatus.COMPLETED
+        completedStatus: BatchStatus = BatchStatus.COMPLETED,
+        limit: Int
     ): Flow<List<BatchSummaryDto>>
 
     /**
@@ -276,6 +281,7 @@ interface StockBatchDao {
     SELECT
         b.batchId,
         b.startDateTime AS createdAt,
+        b.updatedAt AS updatedAt,
         b.status AS status,
         b.bucketId AS bucketId,
         b.requestIdFromPMS AS requestIdFromPMS,
@@ -289,7 +295,7 @@ interface StockBatchDao {
       AND b.bucketId IS NOT '${TutorialData.BUCKET}'
       AND b.region = :region
     GROUP BY b.batchId
-    ORDER BY b.startDateTime DESC
+    ORDER BY b.updatedAt DESC, b.batchId DESC
     """
     )
     fun observeInProgressBatchSummaries(
@@ -325,6 +331,7 @@ interface StockBatchDao {
     SELECT
         b.batchId,
         b.startDateTime AS createdAt,
+        b.updatedAt AS updatedAt,
         b.status AS status,
         b.bucketId AS bucketId,
         b.requestIdFromPMS AS requestIdFromPMS,
@@ -338,7 +345,7 @@ interface StockBatchDao {
       AND b.bucketId IS NOT '${TutorialData.BUCKET}'
       AND b.isSynced = 0
     GROUP BY b.batchId
-    ORDER BY b.startDateTime DESC
+    ORDER BY b.updatedAt ASC, b.batchId ASC
     """
     )
     suspend fun getUnsyncedCompletedBatchesOnce(
@@ -447,6 +454,8 @@ suspend fun StockBatchDao.insertNewInProgressBatch(bucketId: String?, region: Re
             note = null,
             bucketId = bucketId,
             region = region,
+            createdAt = now,
+            updatedAt = now,
         )
     )
 }

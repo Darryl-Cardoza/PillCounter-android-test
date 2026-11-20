@@ -23,6 +23,8 @@ import com.dispensesure.retail.core.room.models.enums.BatchStatus
  * @property createdAt Creation timestamp (epoch millis).
  * @property updatedAt Last update timestamp (epoch millis).
  * @property region Region the batch belongs to.
+ * @property createdAt Creation timestamp (epoch millis). Defaults to [startDateTime].
+ * @property updatedAt Last real change (epoch millis). Not touched by sync bookkeeping.
  */
 @Entity(
     tableName = "stock_batch"
@@ -71,4 +73,7 @@ data class StockBatchEntity(
      * Appended last deliberately: inserting it mid-record would shift every later componentN.
      */
     val orderReferenceFromPMS: String? = null,
+
+    val createdAt: Long = startDateTime,
+    val updatedAt: Long = startDateTime,
 )

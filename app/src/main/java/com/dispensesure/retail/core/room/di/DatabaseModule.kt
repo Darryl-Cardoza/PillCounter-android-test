@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Base64
 import androidx.room.Room
 import com.dispensesure.retail.core.room.AppDatabase
+import com.dispensesure.retail.core.room.UpdatedAtTriggers
 import com.dispensesure.retail.core.room.AppDatabaseMigrations
 import com.dispensesure.retail.core.analytics.store.AnalyticsCountedDao
 import com.dispensesure.retail.core.analytics.store.DailyAnalyticsDao
@@ -50,6 +51,7 @@ object DatabaseModule {
                 AppDatabaseMigrations.MIGRATION_8_9,
                 AppDatabaseMigrations.MIGRATION_9_10,
             )
+            .addCallback(UpdatedAtTriggers.callback)
             // Stock-count normalization (v3 → v4) restructures local tables; existing local
             // rows are disposable (synced to PMS), so recreate rather than migrate.
             .fallbackToDestructiveMigration()

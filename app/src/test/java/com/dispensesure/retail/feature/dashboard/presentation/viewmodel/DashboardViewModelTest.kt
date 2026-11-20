@@ -642,7 +642,7 @@ class DashboardViewModelTest {
 
         val state = vm.uiState.value
         assertEquals(listOf(2L, 1L), state.dispenseQueue.map { it.txn.txnId })
-        assertEquals(listOf(10L, 11L), state.inventoryQueue.map { it.batch.batchId })
+        assertEquals(listOf(11L, 10L), state.inventoryQueue.map { it.batch.batchId })
         assertEquals(1, state.kpiCounts[KpiFilter.DISP_HIGH_PRIORITY])
         assertEquals(2, state.kpiCounts[KpiFilter.DISP_PENDING])
         assertEquals(1, state.kpiCounts[KpiFilter.DISP_CONTROLLED])

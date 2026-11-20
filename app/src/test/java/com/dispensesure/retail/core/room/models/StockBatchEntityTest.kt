@@ -37,6 +37,13 @@ class StockBatchEntityTest {
     }
 
     @Test
+    fun `createdAt and updatedAt default to startDateTime`() {
+        val e = StockBatchEntity(startDateTime = 500L)
+        assertEquals(500L, e.createdAt)
+        assertEquals(500L, e.updatedAt)
+    }
+
+    @Test
     fun getters() {
         val e = sample()
         assertEquals(5L, e.batchId)

@@ -59,7 +59,11 @@ class AppDatabaseMigrationsTest {
 
         assertEquals(freshV7Sqlite.columnsOf("drug_master"), v6Database.columnsOf("drug_master"))
         assertEquals(freshV7Sqlite.drugMasterIndexes(), v6Database.drugMasterIndexes())
-        assertEquals(freshV7Sqlite.columnsOf("stock_batch"), v6Database.columnsOf("stock_batch"))
+        // v11 columns have no migration (destructive fallback), so the migrated table lacks them.
+        assertEquals(
+            freshV7Sqlite.columnsOf("stock_batch").filterNot { it[0] in setOf("createdAt", "updatedAt") }.toSet(),
+            v6Database.columnsOf("stock_batch")
+        )
         freshV7Database.close()
     }
 

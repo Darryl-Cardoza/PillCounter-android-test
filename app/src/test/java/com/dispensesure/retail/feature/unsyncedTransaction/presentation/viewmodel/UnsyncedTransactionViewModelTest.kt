@@ -66,9 +66,11 @@ class UnsyncedTransactionViewModelTest {
 
         // Sensible defaults so the init observers do not blow up.
         every {
-            dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any())
+            dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), any())
         } returns flowOf(emptyList())
-        every { stockBatchDao.observeUnsyncedCompletedBatches(any()) } returns flowOf(emptyList())
+        every { stockBatchDao.observeUnsyncedCompletedBatches(any(), any(), any()) } returns flowOf(emptyList())
+        every { dispenseTxnDao.observeUnsyncedDispenseCount(any(), any(), any()) } returns flowOf(0)
+        every { stockBatchDao.getUnsyncedCompletedBatchCount(any(), any()) } returns flowOf(0)
         every { hl7EventHandler.connectionState } returns connectionState
     }
 
@@ -83,7 +85,8 @@ class UnsyncedTransactionViewModelTest {
 
     private fun pillCount(
         drugName: String? = "Aspirin",
-        targetCount: Int? = 50
+        targetCount: Int? = 50,
+        updatedAt: Long = 1_700_000_000_000L
     ) = DispenseTxnWithDrug(
         txnId = 7L,
         drugName = drugName,
@@ -91,6 +94,7 @@ class UnsyncedTransactionViewModelTest {
         drugType = "tablet",
         bucketId = "bucket-1",
         createdAt = 1_700_000_000_000L,
+        updatedAt = updatedAt,
         targetCount = targetCount,
         bottlesJson = "barcode.png",
         totalPillCount = 42,
@@ -105,7 +109,7 @@ class UnsyncedTransactionViewModelTest {
     fun `observeUnsyncedDispense maps txn to CountItem with non-null drugName`() =
         runTest(testDispatcher) {
             every {
-                dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any())
+                dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), any())
             } returns flowOf(listOf(pillCount(drugName = "Aspirin", targetCount = 50)))
 
             val vm = createViewModel()
@@ -134,7 +138,7 @@ class UnsyncedTransactionViewModelTest {
     fun `observeUnsyncedDispense maps null drugName to empty and null target to zero`() =
         runTest(testDispatcher) {
             every {
-                dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any())
+                dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), any())
             } returns flowOf(listOf(pillCount(drugName = null, targetCount = null)))
 
             val vm = createViewModel()
@@ -148,7 +152,7 @@ class UnsyncedTransactionViewModelTest {
     @Test
     fun `observeUnsyncedDispense catch keeps default empty list`() = runTest(testDispatcher) {
         every {
-            dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any())
+            dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), any())
         } returns flow { throw RuntimeException("dispense error") }
 
         val vm = createViewModel()
@@ -161,7 +165,7 @@ class UnsyncedTransactionViewModelTest {
 
     @Test
     fun `observeUnsyncedBatches maps dto to BatchSummary`() = runTest(testDispatcher) {
-        every { stockBatchDao.observeUnsyncedCompletedBatches(any()) } returns flowOf(
+        every { stockBatchDao.observeUnsyncedCompletedBatches(any(), any(), any()) } returns flowOf(
             listOf(
                 BatchSummaryDto(
                     batchId = 9L,
@@ -193,7 +197,7 @@ class UnsyncedTransactionViewModelTest {
     @Test
     fun `observeUnsyncedBatches catch keeps default empty list`() = runTest(testDispatcher) {
         // Invalid status forces BatchStatus.valueOf to throw -> flow fails -> catch.
-        every { stockBatchDao.observeUnsyncedCompletedBatches(any()) } returns flowOf(
+        every { stockBatchDao.observeUnsyncedCompletedBatches(any(), any(), any()) } returns flowOf(
             listOf(
                 BatchSummaryDto(
                     batchId = 1L,
@@ -237,4 +241,97 @@ class UnsyncedTransactionViewModelTest {
             verify(exactly = 0) { stockHl7Repository.sendPendingBatches() }
             assertTrue(vm.unsyncedTransactionUiState.value.batchList.isEmpty())
         }
+
+    // ────────────────────────────── paging and totals (issue #874) ──────────────────────────────
+
+    private fun fullDispensePage(size: Int) = List(size) { pillCount() }
+
+    @Test
+    fun `initial observe asks for 100 rows of each list`() = runTest(testDispatcher) {
+        createViewModel()
+        advanceUntilIdle()
+
+        verify { dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), 100) }
+        verify { stockBatchDao.observeUnsyncedCompletedBatches(any(), any(), 100) }
+    }
+
+    @Test
+    fun `loadMoreDispenses raises the limit to 200 when the list is full`() = runTest(testDispatcher) {
+        every {
+            dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), 100)
+        } returns flowOf(fullDispensePage(100))
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.loadMoreDispenses()
+        advanceUntilIdle()
+
+        verify { dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), 200) }
+    }
+
+    @Test
+    fun `loadMoreDispenses does nothing when the list is shorter than the limit`() = runTest(testDispatcher) {
+        every {
+            dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), 100)
+        } returns flowOf(fullDispensePage(99))
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.loadMoreDispenses()
+        advanceUntilIdle()
+
+        verify(exactly = 0) { dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), 200) }
+    }
+
+    @Test
+    fun `loadMoreBatches pages independently of dispenses`() = runTest(testDispatcher) {
+        every { stockBatchDao.observeUnsyncedCompletedBatches(any(), any(), 100) } returns flowOf(
+            List(100) { BatchSummaryDto(batchId = it.toLong(), createdAt = 1L, uniqueNdcCount = 1, status = "COMPLETED", bucketId = null, requestIdFromPMS = null) }
+        )
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.loadMoreBatches()
+        advanceUntilIdle()
+
+        verify { stockBatchDao.observeUnsyncedCompletedBatches(any(), any(), 200) }
+        verify(exactly = 0) { dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), 200) }
+    }
+
+    @Test
+    fun `row date uses updatedAt not createdAt`() = runTest(testDispatcher) {
+        every {
+            dispenseTxnDao.observeUnsyncedDispenses(any(), any(), any(), any(), any())
+        } returns flowOf(listOf(pillCount(updatedAt = 1_800_000_000_000L), pillCount()))
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        val (updated, created) = vm.unsyncedTransactionUiState.value.dispenseList
+        assertTrue(updated.date != created.date)
+    }
+
+    @Test
+    fun `batch summary carries updatedAt`() = runTest(testDispatcher) {
+        every { stockBatchDao.observeUnsyncedCompletedBatches(any(), any(), any()) } returns flowOf(
+            listOf(BatchSummaryDto(batchId = 9L, createdAt = 1L, updatedAt = 55L, uniqueNdcCount = 3, status = "COMPLETED", bucketId = null, requestIdFromPMS = null))
+        )
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(55L, vm.unsyncedTransactionUiState.value.batchList.single().updatedAt)
+    }
+
+    @Test
+    fun `totals come from the count flows`() = runTest(testDispatcher) {
+        every { dispenseTxnDao.observeUnsyncedDispenseCount(any(), any(), any()) } returns flowOf(250)
+        every { stockBatchDao.getUnsyncedCompletedBatchCount(any(), any()) } returns flowOf(130)
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(250, vm.unsyncedTransactionUiState.value.dispenseTotal)
+        assertEquals(130, vm.unsyncedTransactionUiState.value.batchTotal)
+    }
 }
