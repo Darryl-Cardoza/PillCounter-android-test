@@ -36,6 +36,75 @@ object AppDatabaseMigrations {
         }
     }
 
+    /**
+     * v10 → v11: replaces the never-written `patientName` column with two separate PHI columns
+     * (`patientFName`, `patientLName`). SQLite cannot DROP columns; the standard workaround is a
+     * full table recreate: create new, copy rows, drop old, rename. All existing data is preserved
+     * — `patientName` was always null in production, so the two new columns start null too.
+     */
+    val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `dispense_txn_new` (" +
+                    "`txnId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`userLocalId` INTEGER, " +
+                    "`drugId` INTEGER, " +
+                    "`targetCount` INTEGER, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`note` TEXT, " +
+                    "`isSubstitute` INTEGER NOT NULL, " +
+                    "`rxNo` TEXT, " +
+                    "`refillNo` TEXT, " +
+                    "`patientFName` TEXT, " +
+                    "`patientLName` TEXT, " +
+                    "`isDeleted` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, " +
+                    "`isComingFromHL7` INTEGER, " +
+                    "`isSynced` INTEGER, " +
+                    "`isNdcVerified` INTEGER, " +
+                    "`bucketId` TEXT, " +
+                    "`substitutedDrugId` INTEGER, " +
+                    "`workflowStep` TEXT, " +
+                    "`priority` TEXT, " +
+                    "`isGlovesPresent` INTEGER NOT NULL, " +
+                    "`hazardousTrayDetected` INTEGER, " +
+                    "`hl7MessageControlId` TEXT, " +
+                    "`hl7SequenceNumber` TEXT, " +
+                    "`transactionOrderId` TEXT, " +
+                    "`bottlesJson` TEXT, " +
+                    "`operatorFirstName` TEXT, " +
+                    "`operatorLastName` TEXT, " +
+                    "FOREIGN KEY(`userLocalId`) REFERENCES `users`(`localId`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`drugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`substitutedDrugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL(
+                "INSERT INTO `dispense_txn_new` (" +
+                    "txnId, userLocalId, drugId, targetCount, status, note, isSubstitute, " +
+                    "rxNo, refillNo, patientFName, patientLName, isDeleted, createdAt, updatedAt, " +
+                    "isComingFromHL7, isSynced, isNdcVerified, bucketId, substitutedDrugId, " +
+                    "workflowStep, priority, isGlovesPresent, hazardousTrayDetected, " +
+                    "hl7MessageControlId, hl7SequenceNumber, transactionOrderId, bottlesJson, " +
+                    "operatorFirstName, operatorLastName" +
+                    ") SELECT " +
+                    "txnId, userLocalId, drugId, targetCount, status, note, isSubstitute, " +
+                    "rxNo, refillNo, NULL, NULL, isDeleted, createdAt, updatedAt, " +
+                    "isComingFromHL7, isSynced, isNdcVerified, bucketId, substitutedDrugId, " +
+                    "workflowStep, priority, isGlovesPresent, hazardousTrayDetected, " +
+                    "hl7MessageControlId, hl7SequenceNumber, transactionOrderId, bottlesJson, " +
+                    "operatorFirstName, operatorLastName " +
+                    "FROM `dispense_txn`"
+            )
+            db.execSQL("DROP TABLE `dispense_txn`")
+            db.execSQL("ALTER TABLE `dispense_txn_new` RENAME TO `dispense_txn`")
+            // Recreate the three indices that Room generates from the entity's @Index annotations.
+            db.execSQL("CREATE INDEX IF NOT EXISTS `idx_dispense_txn_userLocalId` ON `dispense_txn` (`userLocalId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `idx_dispense_txn_drugId` ON `dispense_txn` (`drugId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `idx_dispense_txn_substitutedDrugId` ON `dispense_txn` (`substitutedDrugId`)")
+        }
+    }
+
     /** v9 → v10: adds `daily_analytics` and `analytics_counted`. No existing table changes. */
     val MIGRATION_9_10 = object : Migration(9, 10) {
         override fun migrate(db: SupportSQLiteDatabase) {

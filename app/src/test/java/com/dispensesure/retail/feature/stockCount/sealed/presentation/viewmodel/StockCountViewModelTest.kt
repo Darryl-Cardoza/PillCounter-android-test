@@ -1363,7 +1363,7 @@ class StockCountViewModelTest {
         vm.onBarcodeDetected("raw")
         advanceUntilIdle()
 
-        coVerify { stockTxnDao.updateBatchUserName(any(), "Bruce Wayne") }
+        coVerify { stockTxnDao.updateBatchUserName(any(), "Wayne, Bruce") } // Region.US → "Family, Given"
         job.cancel()
     }
 

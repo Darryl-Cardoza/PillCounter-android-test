@@ -87,6 +87,7 @@ private const val KEY_OFFLINE_STARTED_AT = "offline_started_at_ms"
 private const val DEFAULT_OFFLINE_SESSION_THRESHOLD_SECONDS = 86_400L
 
 private const val KEY_IS_COLOR_IMAGE_ENABLED = "is_color_image_enabled"
+private const val KEY_IS_PHI_ENABLED = "is_phi_enabled"
 
 @Singleton
 class PreferenceHelper @Inject constructor(
@@ -259,6 +260,10 @@ class PreferenceHelper @Inject constructor(
 
     /** True when the colour-image setting is off, so saved photos and frames go grayscale. */
     fun isGrayscaleImage(): Boolean = !getIsColorImageEnabled()
+
+    // PHI — fail-closed: defaults false so patient names are never stored until the server explicitly opts in.
+    fun setIsPhiEnabled(enabled: Boolean) = prefs.putBoolean(KEY_IS_PHI_ENABLED, enabled)
+    fun isPhiEnabled(): Boolean = prefs.getBoolean(KEY_IS_PHI_ENABLED, false)
 
     fun getContext(): Context = context
 

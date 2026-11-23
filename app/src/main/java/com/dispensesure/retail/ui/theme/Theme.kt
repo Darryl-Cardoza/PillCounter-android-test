@@ -39,9 +39,25 @@ fun DispenseSureRetailTheme(
     val colorScheme = if (darkTheme) darkColors else lightColors
     val extendedColors = if (darkTheme) darkExtendedColors else lightExtendedColors
     val dimens = if (LocalConfiguration.current.screenWidthDp >= 600) tabletDimens else phoneDimens
+    val statusColors = if (darkTheme) {
+        StatusColors(
+            warning = StatusWarningDark,
+            warningSubtle = StatusWarningSubtleDark,
+            error = StatusErrorDark,
+            errorSubtle = StatusErrorSubtleDark,
+        )
+    } else {
+        StatusColors(
+            warning = StatusWarningLight,
+            warningSubtle = StatusWarningSubtleLight,
+            error = StatusErrorLight,
+            errorSubtle = StatusErrorSubtleLight,
+        )
+    }
 
     CompositionLocalProvider(
         LocalExtendedColors provides extendedColors,
+        LocalStatusColors provides statusColors,
         LocalDimens provides dimens,
         LocalIsDarkTheme provides darkTheme,
     ) {

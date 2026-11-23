@@ -165,7 +165,7 @@ class StockCountRepositoryTest {
         assertEquals("B2", batch.bucketId)
         assertEquals(BatchStatus.INPROGRESS, batch.status)
         assertEquals(1, batch.totalNdcs)
-        assertEquals("Jane Doe", batch.userName)
+        assertEquals("Doe, Jane", batch.userName) // Region.US → "Family, Given"
         val header = db.stockTxnDao().findByDrugInBatch(savedBatchId, 100L)!!
         assertEquals("B2", header.bucketId)
         assertEquals(CountStatus.COMPLETED, header.status)

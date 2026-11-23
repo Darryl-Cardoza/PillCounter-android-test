@@ -6,6 +6,7 @@ import com.dispensesure.retail.feature.hl7.parsing.model.OrderGroup
 import org.rite.hl7.model.HL7Message
 import org.rite.hl7.model.segment.MSHSegment
 import org.rite.hl7.model.segment.ORCSegment
+import org.rite.hl7.model.segment.PIDSegment
 import org.rite.hl7.model.segment.RXESegment
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -60,7 +61,19 @@ class Hl7Parser @Inject constructor() {
         }
 
         if (orders.isEmpty()) return Result.failure(IllegalArgumentException("No processable ORC/RXE pairs in message $msgControlId"))
-        return Result.success(orders)
+
+        // PID patient name — only stamp when message has exactly one order group, so we never
+        // associate the wrong patient with a drug in a multi-order batch (§6.1 decision).
+        val enriched = if (orders.size == 1) {
+            val pid = message.typedSegments.firstOrNull { it.segmentName == PIDSegment.NAME } as? PIDSegment
+            val familyName = pid?.familyName?.trim()?.takeIf { it.isNotEmpty() }
+            val givenName = pid?.givenName?.trim()?.takeIf { it.isNotEmpty() }
+            if (familyName != null || givenName != null) {
+                listOf(orders.first().copy(patientFamilyName = familyName, patientGivenName = givenName))
+            } else orders
+        } else orders
+
+        return Result.success(enriched)
     }
 
     private fun mapOrderGroup(

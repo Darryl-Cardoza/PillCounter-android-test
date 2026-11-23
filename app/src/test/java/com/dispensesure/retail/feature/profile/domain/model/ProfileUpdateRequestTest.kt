@@ -2,6 +2,7 @@ package com.dispensesure.retail.feature.profile.domain.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +34,28 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.notificationsEnabled)
         assertEquals("en", r.language)
         assertEquals("UTC", r.timezone)
+        assertNull(r.pharmacyType)
+        assertNull(r.country)
+        assertNull(r.state)
+    }
+
+    @Test
+    fun optionalFields_defaultToNull() {
+        val r = ProfileUpdateRequest(
+            fName = "John",
+            lName = "Doe",
+            pharmacyName = "Pharmacy",
+            phoneNumber = "1234567890",
+            pharmacyId = "ph1",
+            isProfileComplete = true,
+            avatarUrl = "http://avatar",
+            notificationsEnabled = false,
+            language = "en",
+            timezone = "UTC"
+        )
+        assertNull(r.pharmacyType)
+        assertNull(r.country)
+        assertNull(r.state)
     }
 
     @Test

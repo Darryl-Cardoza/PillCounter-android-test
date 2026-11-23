@@ -163,18 +163,21 @@ internal fun DispenseAndInventoryQueueSection(
                     onInventoryClick = params.onQueueInventoryClick,
                     showUpNextCard = true,
                     isLoaded = isLoaded,
+                    isPhiEnabled = uiState.isPhiEnabled,
                 )
                 DashboardTab.INVENTORY_QUEUE -> ScaffoldQueueList(
                     items = uiState.inventoryQueue,
                     onDispenseClick = params.onQueueDispenseClick,
                     onInventoryClick = params.onQueueInventoryClick,
                     isLoaded = isLoaded,
+                    isPhiEnabled = uiState.isPhiEnabled,
                 )
                 DashboardTab.RECENT_ACTIVITY -> ScaffoldQueueList(
                     items = uiState.recentActivity,
                     onDispenseClick = params.onRecentDispenseClick,
                     onInventoryClick = params.onRecentBatchClick,
                     isLoaded = isLoaded,
+                    isPhiEnabled = uiState.isPhiEnabled,
                 )
             }
         }

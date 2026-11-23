@@ -1,6 +1,7 @@
 package com.dispensesure.retail.core.faceAuth.data
 
 import com.dispensesure.retail.core.faceAuth.logic.SessionLockController
+import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.room.dao.FaceProfileDao
 import com.dispensesure.retail.core.room.dao.UserDao
 import com.dispensesure.retail.core.room.models.FaceProfileEntity
@@ -21,6 +22,7 @@ data class OperatorName(val firstName: String?, val lastName: String?) {
 
     /**
      * Joins both parts for fields carrying a single display string, e.g. `batch.userName`.
+     * Always "Given Family" order — use [display(Region)] for user-visible text.
      *
      * @return "First Last", or null when neither part is set.
      */
@@ -29,6 +31,24 @@ data class OperatorName(val firstName: String?, val lastName: String?) {
             .filterNot { it.isNullOrBlank() }
             .joinToString(" ")
             .ifBlank { null }
+
+    /**
+     * Region-aware display name for user-visible surfaces (image overlay, PDF, dashboard).
+     * CA → "Given Family"; US → "Family, Given". Falls back to whichever part is present.
+     *
+     * @return formatted name, or null when both parts are absent.
+     */
+    fun display(region: Region): String? {
+        val given = firstName?.trim()?.takeIf { it.isNotEmpty() }
+        val family = lastName?.trim()?.takeIf { it.isNotEmpty() }
+        return when {
+            given == null && family == null -> null
+            given != null && family != null ->
+                if (region == Region.CA) "$given $family" else "$family, $given"
+            family != null -> family
+            else -> given
+        }
+    }
 }
 
 /**
