@@ -88,6 +88,12 @@ data class DashboardUiState(
     /** Tabs whose list has been written, and tabs still waiting for their first list. */
     val loadedTabs: Set<DashboardTab> = emptySet(),
     val loadingTabs: Set<DashboardTab> = emptySet(),
+
+    /**
+     * Whether PHI (patient names) are allowed to be shown. Fail-closed: false until
+     * the server explicitly sets is_phi_enabled = true in the auth/me response.
+     */
+    val isPhiEnabled: Boolean = false,
 ) {
     /** Loading overlay: only while the tab on screen is still loading. */
     val isLoadingQueue: Boolean get() = activeTab in loadingTabs

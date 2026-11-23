@@ -142,9 +142,12 @@ object InventoryMessageBuilder {
      *   OBX (SEALED_QTY, OBX-5 = `pills^bottles`)
      *   OBX (OPEN_QTY, OBX-5 = `pills^bottles`)
      *   OBX (IMG001..IMGnnn, one per photo, only if the group has photos) ]  repeats per group
-     * ZAD (batch note, only if the batch has one — always last segment)
      * ```
-     * No NTE, no BTS, no ZIN.
+     * No NTE, no BTS, no ZIN, no ZAD.
+     *
+     * ZAD previously carried the batch note as a trailing segment. The HL7 library
+     * withdrew `zad()` from the INU^U05 scope, so the note is no longer transmitted
+     * — see [buildInventoryMessageChunks]'s body. `batch.note` stays local-only.
      *
      * Both quantity rows always carry both components, `0^0` included, so PMS parses
      * one fixed shape. Sealed bottles are summed; a line with loose pills counts as
@@ -295,15 +298,12 @@ object InventoryMessageBuilder {
                     }
                 }
 
-                // ZAD carries the batch note (if any) and is always the last segment
-                // in the message — no separate NTE for the note (matches iOS's INU^U05 shape).
-                batch.note?.trim()?.takeIf { it.isNotEmpty() }?.let { note ->
-                    zad { z ->
-                        z.setId = "1"
-                        z.approvedBy = batch.userName.orEmpty()
-                        z.comment = note
-                    }
-                }
+                // The batch note is deliberately not sent. It used to go out as a
+                // trailing ZAD, but the HL7 library withdrew zad() from the INU^U05
+                // scope — ZAD is no longer part of this message. The note is local
+                // bookkeeping and has no field in the remaining INU^U05 shape; the
+                // operator it was attributed to (ZAD-2) is already on the wire in the
+                // OPERATOR_NAME OBX above, so nothing PMS consumed has been lost.
             }
 
             // HL7 library escapes literal '^' to '\S\' when it appears inside a field

@@ -797,7 +797,7 @@ class StockCountViewModel @Inject constructor(
                 )
                 // Stock txn added → keep the batch's live totals in sync.
                 stockTxnDao.refreshBatchTotalNdcs(batchId)
-                stockTxnDao.updateBatchUserName(batchId, operatorNameProvider().display())
+                stockTxnDao.updateBatchUserName(batchId, operatorNameProvider().display(regionProvider.current))
             }
         } catch (e: Exception) {
             logger.e("INV_SCAN persistActive FAILED", e, event = LogEvent.INVENTORY_COUNT_FAILED)

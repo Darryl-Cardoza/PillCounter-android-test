@@ -86,7 +86,7 @@ class StockCountRepository @Inject constructor(
                 )
             )
             stockTxnDao.refreshBatchTotalNdcs(savedBatchId)
-            stockTxnDao.updateBatchUserName(savedBatchId, operatorNameProvider().display())
+            stockTxnDao.updateBatchUserName(savedBatchId, operatorNameProvider().display(regionProvider.current))
             stockTxnDao.updateStatus(stockTxnId, CountStatus.COMPLETED)
             logger.i("Saved loose count. loosePills=$loosePills drugId=$drugId batchId=$savedBatchId stockTxnId=$stockTxnId controlledPaths=${controlledImagePaths?.size ?: 0}")
             LooseCountCommit(

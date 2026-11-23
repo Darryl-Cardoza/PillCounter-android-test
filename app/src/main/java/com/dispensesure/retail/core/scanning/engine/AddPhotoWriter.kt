@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.faceAuth.data.OperatorName
 import com.dispensesure.retail.core.room.dao.UserDao
 import com.dispensesure.retail.core.utils.common.HelperFunctions.saveBitmapToFile
 import com.dispensesure.retail.core.utils.common.LocationProvider
@@ -87,7 +88,7 @@ class AddPhotoWriter(
                 count = captured.count,
                 rxRefill = label.rxRefill,
                 stepLabel = label.stepLabel,
-                userName = listOfNotNull(loggedInUser?.fName, loggedInUser?.lName).joinToString(" "),
+                userName = OperatorName(loggedInUser?.fName, loggedInUser?.lName).display(label.region),
                 location = location,
                 timestamp = System.currentTimeMillis(),
                 region = label.region,

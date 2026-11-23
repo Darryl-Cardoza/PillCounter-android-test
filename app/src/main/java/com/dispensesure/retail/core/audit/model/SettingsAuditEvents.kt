@@ -25,7 +25,8 @@ enum class ServerSetting {
     ALLOW_LOCAL_STORAGE,
     OFFLINE_LIMIT_SECONDS,
     TERMINAL,
-    FACE_LOCK_ENABLED
+    FACE_LOCK_ENABLED,
+    PHI_ENABLED
 }
 
 @Serializable

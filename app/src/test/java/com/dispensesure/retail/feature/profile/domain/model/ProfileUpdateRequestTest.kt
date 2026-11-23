@@ -18,8 +18,7 @@ class ProfileUpdateRequestTest {
         avatarUrl = "http://avatar",
         notificationsEnabled = false,
         language = "en",
-        timezone = "UTC",
-        terminalId = "term1"
+        timezone = "UTC"
     )
 
     @Test
@@ -35,11 +34,13 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.notificationsEnabled)
         assertEquals("en", r.language)
         assertEquals("UTC", r.timezone)
-        assertEquals("term1", r.terminalId)
+        assertNull(r.pharmacyType)
+        assertNull(r.country)
+        assertNull(r.state)
     }
 
     @Test
-    fun terminalId_defaultsToNull() {
+    fun optionalFields_defaultToNull() {
         val r = ProfileUpdateRequest(
             fName = "John",
             lName = "Doe",
@@ -52,7 +53,9 @@ class ProfileUpdateRequestTest {
             language = "en",
             timezone = "UTC"
         )
-        assertNull(r.terminalId)
+        assertNull(r.pharmacyType)
+        assertNull(r.country)
+        assertNull(r.state)
     }
 
     @Test
@@ -89,6 +92,5 @@ class ProfileUpdateRequestTest {
         assertEquals(false, r.component8())
         assertEquals("en", r.component9())
         assertEquals("UTC", r.component10())
-        assertEquals("term1", r.component11())
     }
 }

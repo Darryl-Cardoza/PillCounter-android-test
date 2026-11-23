@@ -24,7 +24,8 @@ import com.dispensesure.retail.core.room.models.enums.TxnPriority
  * @property isSubstitute Whether a substitute drug was used.
  * @property rxNo         Prescription number.
  * @property refillNo     Refill number or code.
- * @property patientName  Patient display name associated with the transaction.
+ * @property patientFName Patient given (first) name — stored only when PHI is enabled.
+ * @property patientLName Patient family (last) name — stored only when PHI is enabled.
  * @property isDeleted    Soft-delete flag.
  * @property createdAt    Creation timestamp (epoch millis).
  * @property updatedAt    Last update timestamp (epoch millis).
@@ -73,7 +74,8 @@ data class DispenseTxnEntity(
     val isSubstitute: Boolean = false,
     val rxNo: String? = null,
     val refillNo: String? = null,
-    val patientName: String? = null,
+    val patientFName: String? = null,
+    val patientLName: String? = null,
     val isDeleted: Boolean = false,
 
     val createdAt: Long = System.currentTimeMillis(),

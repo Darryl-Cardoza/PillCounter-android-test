@@ -164,7 +164,7 @@ class DashboardViewModel @Inject constructor(
             operatorNameProvider.observe()
                 .catch { e -> logger.e("Observing operator name failed", e, event = LogEvent.USER_FETCH_FAILED) }
                 .collect { operator ->
-                    _uiState.update { it.copy(operatorName = operator.display()) }
+                    _uiState.update { it.copy(operatorName = operator.display(regionProvider.current)) }
                 }
         }
     }
@@ -495,6 +495,11 @@ class DashboardViewModel @Inject constructor(
                             serverPmsPort
                                 ?.let { preferenceHelper.savePmsPort(it) }
                                 ?: preferenceHelper.clearPmsPort()
+                            // PHI — fail-closed: missing/null means false, so patient names are
+                            // never stored until the server explicitly opts in.
+                            val isPhiEnabled = detail.settings?.isPhiEnabled ?: false
+                            logServerConfigChange(ServerSetting.PHI_ENABLED, preferenceHelper.isPhiEnabled(), isPhiEnabled)
+                            preferenceHelper.setIsPhiEnabled(isPhiEnabled)
                             // When the server has now disallowed local storage, clean up dispense
                             // transactions that were already synced (e.g. while the flag was still
                             // true). Runs on each auth/me response, so a true → false change takes
@@ -596,7 +601,8 @@ class DashboardViewModel @Inject constructor(
                             current.copy(
                                 isLoadingUserDetail = false,
                                 userDetailError = null,
-                                navigateToProfile = isProfileIncomplete
+                                navigateToProfile = isProfileIncomplete,
+                                isPhiEnabled = preferenceHelper.isPhiEnabled(),
                             )
                         }
                     } catch (dbErr: CancellationException) {
