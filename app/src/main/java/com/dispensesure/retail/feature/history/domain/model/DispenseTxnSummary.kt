@@ -10,7 +10,7 @@ data class DispenseTxnSummary(
     val ndc: String?,
     val bottlesJson: String?,
     val createdAt: Long,
-    val updatedAt: Long = createdAt,
+    val updatedAt: Long,
     val targetCount: Int?,
     val note: String?,
     val bucketId: String?,

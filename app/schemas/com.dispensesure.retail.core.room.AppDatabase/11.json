@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 11,
-    "identityHash": "0b75a81cc8df15b6dc2cf699bdba6fd1",
+    "identityHash": "62dec19515671996b57d88f5bce5f997",
     "entities": [
       {
         "tableName": "users",
@@ -207,7 +207,7 @@
       },
       {
         "tableName": "dispense_txn",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`txnId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `userLocalId` INTEGER, `drugId` INTEGER, `targetCount` INTEGER, `status` TEXT NOT NULL, `note` TEXT, `isSubstitute` INTEGER NOT NULL, `rxNo` TEXT, `refillNo` TEXT, `patientName` TEXT, `isDeleted` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isComingFromHL7` INTEGER, `isSynced` INTEGER, `isNdcVerified` INTEGER, `bucketId` TEXT, `substitutedDrugId` INTEGER, `workflowStep` TEXT, `priority` TEXT, `isGlovesPresent` INTEGER NOT NULL, `hazardousTrayDetected` INTEGER, `hl7MessageControlId` TEXT, `hl7SequenceNumber` TEXT, `transactionOrderId` TEXT, `bottlesJson` TEXT, `operatorFirstName` TEXT, `operatorLastName` TEXT, FOREIGN KEY(`userLocalId`) REFERENCES `users`(`localId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`drugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`substitutedDrugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`txnId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `userLocalId` INTEGER, `drugId` INTEGER, `targetCount` INTEGER, `status` TEXT NOT NULL, `note` TEXT, `isSubstitute` INTEGER NOT NULL, `rxNo` TEXT, `refillNo` TEXT, `patientFName` TEXT, `patientLName` TEXT, `isDeleted` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isComingFromHL7` INTEGER, `isSynced` INTEGER, `isNdcVerified` INTEGER, `bucketId` TEXT, `substitutedDrugId` INTEGER, `workflowStep` TEXT, `priority` TEXT, `isGlovesPresent` INTEGER NOT NULL, `hazardousTrayDetected` INTEGER, `hl7MessageControlId` TEXT, `hl7SequenceNumber` TEXT, `transactionOrderId` TEXT, `bottlesJson` TEXT, `operatorFirstName` TEXT, `operatorLastName` TEXT, FOREIGN KEY(`userLocalId`) REFERENCES `users`(`localId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`drugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`substitutedDrugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "txnId",
@@ -258,8 +258,13 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "patientName",
-            "columnName": "patientName",
+            "fieldPath": "patientFName",
+            "columnName": "patientFName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "patientLName",
+            "columnName": "patientLName",
             "affinity": "TEXT"
           },
           {
@@ -515,7 +520,7 @@
       },
       {
         "tableName": "stock_batch",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`batchId` INTEGER NOT NULL, `startDateTime` INTEGER NOT NULL, `endDateTime` INTEGER, `status` TEXT NOT NULL, `isDeleted` INTEGER NOT NULL, `note` TEXT, `bucketId` TEXT, `requestIdFromPMS` TEXT, `isSynced` INTEGER NOT NULL, `lastAckedChunkIndex` INTEGER NOT NULL, `totalChunks` INTEGER, `totalNdcs` INTEGER, `userName` TEXT, `region` TEXT NOT NULL, `orderReferenceFromPMS` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`batchId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`batchId` INTEGER NOT NULL, `startDateTime` INTEGER NOT NULL, `endDateTime` INTEGER, `status` TEXT NOT NULL, `isDeleted` INTEGER NOT NULL, `note` TEXT, `bucketId` TEXT, `requestIdFromPMS` TEXT, `isSynced` INTEGER NOT NULL, `lastAckedChunkIndex` INTEGER NOT NULL, `totalChunks` INTEGER, `totalNdcs` INTEGER, `userName` TEXT, `region` TEXT NOT NULL, `orderReferenceFromPMS` TEXT, PRIMARY KEY(`batchId`))",
         "fields": [
           {
             "fieldPath": "batchId",
@@ -598,18 +603,6 @@
             "fieldPath": "orderReferenceFromPMS",
             "columnName": "orderReferenceFromPMS",
             "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "createdAt",
-            "columnName": "createdAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "updatedAt",
-            "columnName": "updatedAt",
-            "affinity": "INTEGER",
-            "notNull": true
           }
         ],
         "primaryKey": {
@@ -1457,7 +1450,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0b75a81cc8df15b6dc2cf699bdba6fd1')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '62dec19515671996b57d88f5bce5f997')"
     ]
   }
 }

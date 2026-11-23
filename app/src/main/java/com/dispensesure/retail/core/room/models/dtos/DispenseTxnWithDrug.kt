@@ -9,7 +9,7 @@ data class DispenseTxnWithDrug(
     val drugType: String?,
     val bucketId: String?,
     val createdAt: Long,
-    val updatedAt: Long = createdAt,
+    val updatedAt: Long,
     val targetCount: Int?,
     val bottlesJson: String?,
     val totalPillCount: Int,

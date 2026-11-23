@@ -24,6 +24,7 @@ class QueueItemTest {
         drugType = "OTC",
         bucketId = bucketId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = 30,
         bottlesJson = "img",
         totalPillCount = 10,
@@ -41,6 +42,7 @@ class QueueItemTest {
     ) = BatchSummaryDto(
         batchId = batchId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         uniqueNdcCount = 3,
         status = "INPROGRESS",
         bucketId = bucketId,

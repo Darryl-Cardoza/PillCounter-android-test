@@ -338,6 +338,7 @@ class StockHl7RepositoryTest {
                     com.dispensesure.retail.core.room.models.dtos.BatchSummaryDto(
                         batchId = 100L,
                         createdAt = 0L,
+                        updatedAt = 0L,
                         uniqueNdcCount = 10000,
                         status = "COMPLETED",
                         bucketId = null,
@@ -372,6 +373,7 @@ class StockHl7RepositoryTest {
                     com.dispensesure.retail.core.room.models.dtos.BatchSummaryDto(
                         batchId = 100L,
                         createdAt = 0L,
+                        updatedAt = 0L,
                         uniqueNdcCount = 10000,
                         status = "COMPLETED",
                         bucketId = null,
@@ -413,6 +415,7 @@ class StockHl7RepositoryTest {
                 com.dispensesure.retail.core.room.models.dtos.BatchSummaryDto(
                     batchId = 100L,
                     createdAt = 0L,
+                    updatedAt = 0L,
                     uniqueNdcCount = 0,
                     status = "COMPLETED",
                     bucketId = null,
@@ -435,6 +438,7 @@ class StockHl7RepositoryTest {
                 com.dispensesure.retail.core.room.models.dtos.BatchSummaryDto(
                     batchId = unsyncedBatchId,
                     createdAt = 0L,
+                    updatedAt = 0L,
                     uniqueNdcCount = 0,
                     status = "COMPLETED",
                     bucketId = null,

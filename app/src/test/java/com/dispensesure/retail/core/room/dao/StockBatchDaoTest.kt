@@ -476,26 +476,25 @@ class StockBatchDaoTest {
     }
 
     @Test
-    fun `insertNewInProgressBatch stamps createdAt and updatedAt equal to batchId`() = runTest {
+    fun `insertNewInProgressBatch stamps updatedAt equal to batchId`() = runTest {
         val id = stockBatchDao.insertNewInProgressBatch(bucketId = null, region = Region.US)
 
         val batch = stockBatchDao.getById(id)!!
-        assertEquals(id, batch.createdAt)
         assertEquals(id, batch.updatedAt)
     }
 
     @Test
-    fun `softDelete markAsCompleted and updateNote bump updatedAt`() = runTest {
+    fun `softDelete and updateNote bump updatedAt, markAsCompleted sets it to endDateTime`() = runTest {
         stockBatchDao.insert(StockBatchEntity(batchId = 1L, startDateTime = 1L))
         stockBatchDao.insert(StockBatchEntity(batchId = 2L, startDateTime = 1L))
         stockBatchDao.insert(StockBatchEntity(batchId = 3L, startDateTime = 1L))
 
         stockBatchDao.softDelete(1L, now = 999L)
-        stockBatchDao.markAsCompleted(2L, endDateTime = 500L, now = 998L)
+        stockBatchDao.markAsCompleted(2L, endDateTime = 500L)
         stockBatchDao.updateNote(3L, "n", now = 997L)
 
         assertEquals(999L, stockBatchDao.getById(1L)?.updatedAt)
-        assertEquals(998L, stockBatchDao.getById(2L)?.updatedAt)
+        assertEquals(500L, stockBatchDao.getById(2L)?.updatedAt)
         assertEquals(997L, stockBatchDao.getById(3L)?.updatedAt)
     }
 

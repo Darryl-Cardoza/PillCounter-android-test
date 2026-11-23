@@ -132,8 +132,8 @@ interface StockBatchDao {
      * @param batchId The ID of the batch to complete.
      * @return The number of rows affected.
      */
-    @Query("UPDATE stock_batch SET status = 'COMPLETED', endDateTime = :endDateTime, updatedAt = :now WHERE batchId = :batchId")
-    suspend fun markAsCompleted(batchId: Long, endDateTime: Long = System.currentTimeMillis(), now: Long = endDateTime): Int
+    @Query("UPDATE stock_batch SET status = 'COMPLETED', endDateTime = :endDateTime, updatedAt = :endDateTime WHERE batchId = :batchId")
+    suspend fun markAsCompleted(batchId: Long, endDateTime: Long = System.currentTimeMillis()): Int
 
     @Query("UPDATE stock_batch SET note = :note, updatedAt = :now WHERE batchId = :batchId")
     suspend fun updateNote(batchId: Long, note: String?, now: Long = System.currentTimeMillis()): Int
@@ -454,7 +454,6 @@ suspend fun StockBatchDao.insertNewInProgressBatch(bucketId: String?, region: Re
             note = null,
             bucketId = bucketId,
             region = region,
-            createdAt = now,
             updatedAt = now,
         )
     )

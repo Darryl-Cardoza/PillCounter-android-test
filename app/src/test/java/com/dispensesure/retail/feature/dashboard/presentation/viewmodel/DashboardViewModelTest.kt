@@ -200,6 +200,7 @@ class DashboardViewModelTest {
         drugType = drugType,
         bucketId = bucketId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = 10,
         bottlesJson = null,
         totalPillCount = 0,
@@ -218,6 +219,7 @@ class DashboardViewModelTest {
     ) = BatchSummaryDto(
         batchId = batchId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         uniqueNdcCount = 3,
         status = status,
         bucketId = bucketId,
@@ -239,6 +241,7 @@ class DashboardViewModelTest {
         ndc = "ndc$txnId",
         bottlesJson = null,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = 10,
         note = null,
         bucketId = null,

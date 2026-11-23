@@ -170,6 +170,7 @@ class UnsyncedTransactionViewModelTest {
                 BatchSummaryDto(
                     batchId = 9L,
                     createdAt = 1_700_000_000_000L,
+                    updatedAt = 1_700_000_000_000L,
                     uniqueNdcCount = 3,
                     status = "COMPLETED",
                     bucketId = "bucket-9",
@@ -202,6 +203,7 @@ class UnsyncedTransactionViewModelTest {
                 BatchSummaryDto(
                     batchId = 1L,
                     createdAt = 1_700_000_000_000L,
+                    updatedAt = 1_700_000_000_000L,
                     uniqueNdcCount = 1,
                     status = "NOT_A_STATUS",
                     bucketId = null,
@@ -286,7 +288,7 @@ class UnsyncedTransactionViewModelTest {
     @Test
     fun `loadMoreBatches pages independently of dispenses`() = runTest(testDispatcher) {
         every { stockBatchDao.observeUnsyncedCompletedBatches(any(), any(), 100) } returns flowOf(
-            List(100) { BatchSummaryDto(batchId = it.toLong(), createdAt = 1L, uniqueNdcCount = 1, status = "COMPLETED", bucketId = null, requestIdFromPMS = null) }
+            List(100) { BatchSummaryDto(batchId = it.toLong(), createdAt = 1L, updatedAt = 1L, uniqueNdcCount = 1, status = "COMPLETED", bucketId = null, requestIdFromPMS = null) }
         )
 
         val vm = createViewModel()

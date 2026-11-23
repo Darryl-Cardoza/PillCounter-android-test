@@ -105,6 +105,17 @@ object AppDatabaseMigrations {
         }
     }
 
+    /**
+     * v11 → v12: batches get `updatedAt`. Existing rows take their end time, or their start time
+     * if the batch is not finished, so they keep a sensible place in the queues.
+     */
+    val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `stock_batch` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE `stock_batch` SET `updatedAt` = COALESCE(`endDateTime`, `startDateTime`)")
+        }
+    }
+
     /** v9 → v10: adds `daily_analytics` and `analytics_counted`. No existing table changes. */
     val MIGRATION_9_10 = object : Migration(9, 10) {
         override fun migrate(db: SupportSQLiteDatabase) {

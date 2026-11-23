@@ -136,7 +136,7 @@ class HistoryRepositoryTest {
     @Test
     fun `getBatchSummaries maps BatchSummaryDto to BatchSummary with correct field values`() = runTest {
         val dto = BatchSummaryDto(
-            batchId = 10L, createdAt = 5000L, uniqueNdcCount = 3,
+            batchId = 10L, createdAt = 5000L, updatedAt = 5000L, uniqueNdcCount = 3,
             status = "COMPLETED", bucketId = "BCK-01", requestIdFromPMS = "REQ-99"
         )
         every { stockBatchDao.getBatchSummaries(any(), any(), any()) } returns flowOf(listOf(dto))
@@ -159,7 +159,7 @@ class HistoryRepositoryTest {
     @Test
     fun `getBatchSummaries maps INPROGRESS status correctly`() = runTest {
         val dto = BatchSummaryDto(
-            batchId = 1L, createdAt = 1000L, uniqueNdcCount = 1,
+            batchId = 1L, createdAt = 1000L, updatedAt = 1000L, uniqueNdcCount = 1,
             status = "INPROGRESS", bucketId = null, requestIdFromPMS = null
         )
         every { stockBatchDao.getBatchSummaries(any(), any(), any()) } returns flowOf(listOf(dto))

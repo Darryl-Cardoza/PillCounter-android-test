@@ -1263,7 +1263,7 @@ class StockCountViewModelTest {
         vm.confirmEndCount()
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { stockBatchDao.markAsCompleted(any(), any(), any()) }
+        coVerify(exactly = 0) { stockBatchDao.markAsCompleted(any(), any()) }
         assertTrue(vm.batchEnded.value)
         assertFalse(vm.showEndCountDialog.value)
         job.cancel()
@@ -1283,7 +1283,7 @@ class StockCountViewModelTest {
         vm.confirmEndCount("a note")
         advanceUntilIdle()
 
-        coVerify { stockBatchDao.markAsCompleted(7L, any(), any()) }
+        coVerify { stockBatchDao.markAsCompleted(7L, any()) }
         coVerify { stockBatchDao.updateNote(7L, "a note", any()) }
         coVerify { stockHl7Repository.sendPendingBatches(firstSendBatchId = 7L) }
         assertTrue(vm.batchEnded.value)
@@ -1306,7 +1306,7 @@ class StockCountViewModelTest {
         vm.confirmEndCount("   ")
         advanceUntilIdle()
 
-        coVerify { stockBatchDao.markAsCompleted(7L, any(), any()) }
+        coVerify { stockBatchDao.markAsCompleted(7L, any()) }
         coVerify(exactly = 0) { stockBatchDao.updateNote(any(), any(), any()) }
         coVerify(exactly = 0) { stockHl7Repository.sendPendingBatches(any()) }
         job.cancel()
@@ -1317,7 +1317,7 @@ class StockCountViewModelTest {
         every { stockBottleInfoDao.observeByBatchId(7L) } returns flowOf(
             listOf(StockBottleInfoDto(1, 10L, "Aspirin", "NDC-A", "L", "E", 1, 0, 5))
         )
-        coEvery { stockBatchDao.markAsCompleted(7L, any(), any()) } throws RuntimeException("db")
+        coEvery { stockBatchDao.markAsCompleted(7L, any()) } throws RuntimeException("db")
 
         val vm = createViewModel(batchId = 7L)
         val job = launch { vm.uiState.collect {} }
@@ -1342,7 +1342,7 @@ class StockCountViewModelTest {
         advanceUntilIdle()
 
         assertTrue(vm.batchEnded.value)
-        coVerify(exactly = 0) { stockBatchDao.markAsCompleted(any(), any(), any()) }
+        coVerify(exactly = 0) { stockBatchDao.markAsCompleted(any(), any()) }
     }
 
     // ─────────────────────────  batch operator name  ─────────────────────────

@@ -1,0 +1,1462 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 12,
+    "identityHash": "2d67d15a2b257c352ed885b1afd9d695",
+    "entities": [
+      {
+        "tableName": "users",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`localId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `userId` TEXT NOT NULL, `email` TEXT, `fName` TEXT, `lName` TEXT, `phoneNumber` TEXT, `avatarUrl` TEXT, `role` TEXT, `isVerified` INTEGER NOT NULL, `is_profile_completed` INTEGER, `pharmacy_name` TEXT, `pharmacy_id` TEXT, `language` TEXT, `timezone` TEXT, `notifications` INTEGER, `createdAt` INTEGER NOT NULL, `isHl7Enable` INTEGER NOT NULL, `country` TEXT, `state` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "localId",
+            "columnName": "localId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "userId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fName",
+            "columnName": "fName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lName",
+            "columnName": "lName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "phoneNumber",
+            "columnName": "phoneNumber",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "avatarUrl",
+            "columnName": "avatarUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isVerified",
+            "columnName": "isVerified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isProfileCompleted",
+            "columnName": "is_profile_completed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pharmacyName",
+            "columnName": "pharmacy_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pharmacyId",
+            "columnName": "pharmacy_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "timezone",
+            "columnName": "timezone",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notifications",
+            "columnName": "notifications",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isHl7Enable",
+            "columnName": "isHl7Enable",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "country",
+            "columnName": "country",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "localId"
+          ]
+        }
+      },
+      {
+        "tableName": "drug_master",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`drugId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `drugName` TEXT, `ndc` TEXT NOT NULL, `drugType` TEXT, `createdAt` INTEGER NOT NULL, `gtin` TEXT, `packageQty` INTEGER, `isHazardous` INTEGER NOT NULL, `strength` TEXT, `dosageForm` TEXT, `drugImagePath` TEXT, `region` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "drugId",
+            "columnName": "drugId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "drugName",
+            "columnName": "drugName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ndc",
+            "columnName": "ndc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "drugType",
+            "columnName": "drugType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gtin",
+            "columnName": "gtin",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "packageQty",
+            "columnName": "packageQty",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isHazardous",
+            "columnName": "isHazardous",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "strength",
+            "columnName": "strength",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "dosageForm",
+            "columnName": "dosageForm",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "drugImagePath",
+            "columnName": "drugImagePath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "region",
+            "columnName": "region",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "drugId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_drug_master_ndc_region",
+            "unique": true,
+            "columnNames": [
+              "ndc",
+              "region"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_drug_master_ndc_region` ON `${TABLE_NAME}` (`ndc`, `region`)"
+          }
+        ]
+      },
+      {
+        "tableName": "dispense_txn",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`txnId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `userLocalId` INTEGER, `drugId` INTEGER, `targetCount` INTEGER, `status` TEXT NOT NULL, `note` TEXT, `isSubstitute` INTEGER NOT NULL, `rxNo` TEXT, `refillNo` TEXT, `patientFName` TEXT, `patientLName` TEXT, `isDeleted` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isComingFromHL7` INTEGER, `isSynced` INTEGER, `isNdcVerified` INTEGER, `bucketId` TEXT, `substitutedDrugId` INTEGER, `workflowStep` TEXT, `priority` TEXT, `isGlovesPresent` INTEGER NOT NULL, `hazardousTrayDetected` INTEGER, `hl7MessageControlId` TEXT, `hl7SequenceNumber` TEXT, `transactionOrderId` TEXT, `bottlesJson` TEXT, `operatorFirstName` TEXT, `operatorLastName` TEXT, FOREIGN KEY(`userLocalId`) REFERENCES `users`(`localId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`drugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`substitutedDrugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "txnId",
+            "columnName": "txnId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userLocalId",
+            "columnName": "userLocalId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "drugId",
+            "columnName": "drugId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "targetCount",
+            "columnName": "targetCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isSubstitute",
+            "columnName": "isSubstitute",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rxNo",
+            "columnName": "rxNo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "refillNo",
+            "columnName": "refillNo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "patientFName",
+            "columnName": "patientFName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "patientLName",
+            "columnName": "patientLName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "isDeleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isComingFromHL7",
+            "columnName": "isComingFromHL7",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isSynced",
+            "columnName": "isSynced",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isNdcVerified",
+            "columnName": "isNdcVerified",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bucketId",
+            "columnName": "bucketId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "substitutedDrugId",
+            "columnName": "substitutedDrugId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "workflowStep",
+            "columnName": "workflowStep",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "priority",
+            "columnName": "priority",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isGlovesPresent",
+            "columnName": "isGlovesPresent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hazardousTrayDetected",
+            "columnName": "hazardousTrayDetected",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "hl7MessageControlId",
+            "columnName": "hl7MessageControlId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "hl7SequenceNumber",
+            "columnName": "hl7SequenceNumber",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "transactionOrderId",
+            "columnName": "transactionOrderId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bottlesJson",
+            "columnName": "bottlesJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "operatorFirstName",
+            "columnName": "operatorFirstName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "operatorLastName",
+            "columnName": "operatorLastName",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "txnId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_dispense_txn_userLocalId",
+            "unique": false,
+            "columnNames": [
+              "userLocalId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_dispense_txn_userLocalId` ON `${TABLE_NAME}` (`userLocalId`)"
+          },
+          {
+            "name": "idx_dispense_txn_drugId",
+            "unique": false,
+            "columnNames": [
+              "drugId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_dispense_txn_drugId` ON `${TABLE_NAME}` (`drugId`)"
+          },
+          {
+            "name": "idx_dispense_txn_substitutedDrugId",
+            "unique": false,
+            "columnNames": [
+              "substitutedDrugId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_dispense_txn_substitutedDrugId` ON `${TABLE_NAME}` (`substitutedDrugId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "users",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "userLocalId"
+            ],
+            "referencedColumns": [
+              "localId"
+            ]
+          },
+          {
+            "table": "drug_master",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "drugId"
+            ],
+            "referencedColumns": [
+              "drugId"
+            ]
+          },
+          {
+            "table": "drug_master",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "substitutedDrugId"
+            ],
+            "referencedColumns": [
+              "drugId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "dispense_count",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`countId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `txnId` INTEGER, `pillCount` INTEGER, `imagePath` TEXT, `rawImagePath` TEXT, `step` TEXT, `isManual` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, FOREIGN KEY(`txnId`) REFERENCES `dispense_txn`(`txnId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "countId",
+            "columnName": "countId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "txnId",
+            "columnName": "txnId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pillCount",
+            "columnName": "pillCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "imagePath",
+            "columnName": "imagePath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rawImagePath",
+            "columnName": "rawImagePath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "step",
+            "columnName": "step",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isManual",
+            "columnName": "isManual",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "countId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_dispense_count_txnId",
+            "unique": false,
+            "columnNames": [
+              "txnId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_dispense_count_txnId` ON `${TABLE_NAME}` (`txnId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "dispense_txn",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "txnId"
+            ],
+            "referencedColumns": [
+              "txnId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "stock_batch",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`batchId` INTEGER NOT NULL, `startDateTime` INTEGER NOT NULL, `endDateTime` INTEGER, `status` TEXT NOT NULL, `isDeleted` INTEGER NOT NULL, `note` TEXT, `bucketId` TEXT, `requestIdFromPMS` TEXT, `isSynced` INTEGER NOT NULL, `lastAckedChunkIndex` INTEGER NOT NULL, `totalChunks` INTEGER, `totalNdcs` INTEGER, `userName` TEXT, `region` TEXT NOT NULL, `orderReferenceFromPMS` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`batchId`))",
+        "fields": [
+          {
+            "fieldPath": "batchId",
+            "columnName": "batchId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startDateTime",
+            "columnName": "startDateTime",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endDateTime",
+            "columnName": "endDateTime",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "isDeleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bucketId",
+            "columnName": "bucketId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "requestIdFromPMS",
+            "columnName": "requestIdFromPMS",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isSynced",
+            "columnName": "isSynced",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastAckedChunkIndex",
+            "columnName": "lastAckedChunkIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalChunks",
+            "columnName": "totalChunks",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "totalNdcs",
+            "columnName": "totalNdcs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "userName",
+            "columnName": "userName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "region",
+            "columnName": "region",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orderReferenceFromPMS",
+            "columnName": "orderReferenceFromPMS",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "batchId"
+          ]
+        }
+      },
+      {
+        "tableName": "stock_txn",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`txnId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `drugId` INTEGER, `status` TEXT NOT NULL, `isDeleted` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `bucketId` TEXT, `batchId` INTEGER, FOREIGN KEY(`drugId`) REFERENCES `drug_master`(`drugId`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`batchId`) REFERENCES `stock_batch`(`batchId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "txnId",
+            "columnName": "txnId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "drugId",
+            "columnName": "drugId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "isDeleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bucketId",
+            "columnName": "bucketId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "batchId",
+            "columnName": "batchId",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "txnId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_stock_txn_drugId",
+            "unique": false,
+            "columnNames": [
+              "drugId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_stock_txn_drugId` ON `${TABLE_NAME}` (`drugId`)"
+          },
+          {
+            "name": "idx_stock_txn_batchId",
+            "unique": false,
+            "columnNames": [
+              "batchId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_stock_txn_batchId` ON `${TABLE_NAME}` (`batchId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "drug_master",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "drugId"
+            ],
+            "referencedColumns": [
+              "drugId"
+            ]
+          },
+          {
+            "table": "stock_batch",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "batchId"
+            ],
+            "referencedColumns": [
+              "batchId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "stock_bottle_info",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`bottleId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `stockTxnId` INTEGER NOT NULL, `batchId` INTEGER, `lotNo` TEXT, `expNo` TEXT, `serialNo` TEXT, `bottleQty` INTEGER, `looseQty` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `controlledImagePaths` TEXT, FOREIGN KEY(`stockTxnId`) REFERENCES `stock_txn`(`txnId`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`batchId`) REFERENCES `stock_batch`(`batchId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "bottleId",
+            "columnName": "bottleId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stockTxnId",
+            "columnName": "stockTxnId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "batchId",
+            "columnName": "batchId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lotNo",
+            "columnName": "lotNo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "expNo",
+            "columnName": "expNo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "serialNo",
+            "columnName": "serialNo",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bottleQty",
+            "columnName": "bottleQty",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "looseQty",
+            "columnName": "looseQty",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "controlledImagePaths",
+            "columnName": "controlledImagePaths",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "bottleId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "idx_stock_bottle_info_stockTxnId",
+            "unique": false,
+            "columnNames": [
+              "stockTxnId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_stock_bottle_info_stockTxnId` ON `${TABLE_NAME}` (`stockTxnId`)"
+          },
+          {
+            "name": "idx_stock_bottle_info_batchId",
+            "unique": false,
+            "columnNames": [
+              "batchId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_stock_bottle_info_batchId` ON `${TABLE_NAME}` (`batchId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "stock_txn",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "stockTxnId"
+            ],
+            "referencedColumns": [
+              "txnId"
+            ]
+          },
+          {
+            "table": "stock_batch",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "batchId"
+            ],
+            "referencedColumns": [
+              "batchId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "face_profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `firstName` TEXT NOT NULL, `lastName` TEXT NOT NULL, `email` TEXT, `isEnabled` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `lastUsedAt` INTEGER, `faceImagePath` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstName",
+            "columnName": "firstName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastName",
+            "columnName": "lastName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isEnabled",
+            "columnName": "isEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastUsedAt",
+            "columnName": "lastUsedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "faceImagePath",
+            "columnName": "faceImagePath",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "face_embeddings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `faceProfileId` INTEGER NOT NULL, `angle` TEXT NOT NULL, `vec` BLOB NOT NULL, FOREIGN KEY(`faceProfileId`) REFERENCES `face_profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "faceProfileId",
+            "columnName": "faceProfileId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "angle",
+            "columnName": "angle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vec",
+            "columnName": "vec",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_face_embeddings_faceProfileId",
+            "unique": false,
+            "columnNames": [
+              "faceProfileId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_face_embeddings_faceProfileId` ON `${TABLE_NAME}` (`faceProfileId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "face_profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "faceProfileId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "dek_versions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dek_key_id` TEXT NOT NULL, `version` INTEGER NOT NULL, `wrapped_dek` BLOB NOT NULL, `kek_key_id` TEXT NOT NULL, `kek_version` INTEGER NOT NULL, `kek_algorithm` TEXT NOT NULL, `is_active` INTEGER NOT NULL, `is_registered` INTEGER NOT NULL, `created_at` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dekKeyId",
+            "columnName": "dek_key_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "version",
+            "columnName": "version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wrappedDek",
+            "columnName": "wrapped_dek",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kekKeyId",
+            "columnName": "kek_key_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kekVersion",
+            "columnName": "kek_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kekAlgorithm",
+            "columnName": "kek_algorithm",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "is_active",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isRegistered",
+            "columnName": "is_registered",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "daily_analytics",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `pharmacyUserId` TEXT NOT NULL, `terminalName` TEXT NOT NULL, `operatorId` TEXT NOT NULL, `businessDate` TEXT NOT NULL, `region` TEXT NOT NULL, `appVersion` TEXT NOT NULL, `timezoneOffsetMin` INTEGER NOT NULL, `uploadAttempts` INTEGER NOT NULL, `nextAttemptAt` INTEGER NOT NULL, `dispenseNormalCount` INTEGER NOT NULL, `dispenseNormalDurationSamples` INTEGER NOT NULL, `dispenseNormalDurationSum` INTEGER NOT NULL, `dispenseNormalDurationMin` INTEGER NOT NULL, `dispenseNormalDurationMax` INTEGER NOT NULL, `dispenseControlledCount` INTEGER NOT NULL, `dispenseControlledDurationSamples` INTEGER NOT NULL, `dispenseControlledDurationSum` INTEGER NOT NULL, `dispenseControlledDurationMin` INTEGER NOT NULL, `dispenseControlledDurationMax` INTEGER NOT NULL, `dispenseHazardousCount` INTEGER NOT NULL, `dispenseHazardousDurationSamples` INTEGER NOT NULL, `dispenseHazardousDurationSum` INTEGER NOT NULL, `dispenseHazardousDurationMin` INTEGER NOT NULL, `dispenseHazardousDurationMax` INTEGER NOT NULL, `inventoryCycleCount` INTEGER NOT NULL, `inventoryCycleDurationSamples` INTEGER NOT NULL, `inventoryCycleDurationSum` INTEGER NOT NULL, `inventoryCycleDurationMin` INTEGER NOT NULL, `inventoryCycleDurationMax` INTEGER NOT NULL, `inventoryCycleSealedBottlesScanned` INTEGER NOT NULL, `inventoryCycleNdcs` TEXT, `inventoryStockCount` INTEGER NOT NULL, `inventoryStockDurationSamples` INTEGER NOT NULL, `inventoryStockDurationSum` INTEGER NOT NULL, `inventoryStockDurationMin` INTEGER NOT NULL, `inventoryStockDurationMax` INTEGER NOT NULL, `inventoryStockSealedBottlesScanned` INTEGER NOT NULL, `inventoryStockNdcs` TEXT, `originManualTransactions` INTEGER NOT NULL, `originRxLabelProceeded` INTEGER NOT NULL, `originOpenPill` INTEGER NOT NULL, `safetyDrugCodeVerified` INTEGER NOT NULL, `safetyWrongDrugBlocked` INTEGER NOT NULL, `safetySubstituteFlagged` INTEGER NOT NULL, `expiryExpiredShown` INTEGER NOT NULL, `expiryBeforeDosageEnd` INTEGER NOT NULL, `expiryNearShown` INTEGER NOT NULL, `complianceGlovesDetected` INTEGER NOT NULL, `complianceGlovesNotDetected` INTEGER NOT NULL, `complianceHazardousTrayDetected` INTEGER NOT NULL, `accuracyCountMismatch` INTEGER NOT NULL, `accuracyVarianceAbsSum` INTEGER NOT NULL, `accuracyBackcountPerformed` INTEGER NOT NULL, `accuracyBackcountMismatch` INTEGER NOT NULL, `accuracyRecountAttemptsSum` INTEGER NOT NULL, `accuracyManualEntry` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pharmacyUserId",
+            "columnName": "pharmacyUserId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "terminalName",
+            "columnName": "terminalName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "operatorId",
+            "columnName": "operatorId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "businessDate",
+            "columnName": "businessDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "region",
+            "columnName": "region",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appVersion",
+            "columnName": "appVersion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timezoneOffsetMin",
+            "columnName": "timezoneOffsetMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uploadAttempts",
+            "columnName": "uploadAttempts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextAttemptAt",
+            "columnName": "nextAttemptAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseNormalCount",
+            "columnName": "dispenseNormalCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseNormalDurationSamples",
+            "columnName": "dispenseNormalDurationSamples",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseNormalDurationSum",
+            "columnName": "dispenseNormalDurationSum",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseNormalDurationMin",
+            "columnName": "dispenseNormalDurationMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseNormalDurationMax",
+            "columnName": "dispenseNormalDurationMax",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseControlledCount",
+            "columnName": "dispenseControlledCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseControlledDurationSamples",
+            "columnName": "dispenseControlledDurationSamples",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseControlledDurationSum",
+            "columnName": "dispenseControlledDurationSum",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseControlledDurationMin",
+            "columnName": "dispenseControlledDurationMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseControlledDurationMax",
+            "columnName": "dispenseControlledDurationMax",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseHazardousCount",
+            "columnName": "dispenseHazardousCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseHazardousDurationSamples",
+            "columnName": "dispenseHazardousDurationSamples",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseHazardousDurationSum",
+            "columnName": "dispenseHazardousDurationSum",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseHazardousDurationMin",
+            "columnName": "dispenseHazardousDurationMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dispenseHazardousDurationMax",
+            "columnName": "dispenseHazardousDurationMax",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryCycleCount",
+            "columnName": "inventoryCycleCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryCycleDurationSamples",
+            "columnName": "inventoryCycleDurationSamples",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryCycleDurationSum",
+            "columnName": "inventoryCycleDurationSum",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryCycleDurationMin",
+            "columnName": "inventoryCycleDurationMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryCycleDurationMax",
+            "columnName": "inventoryCycleDurationMax",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryCycleSealedBottlesScanned",
+            "columnName": "inventoryCycleSealedBottlesScanned",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryCycleNdcs",
+            "columnName": "inventoryCycleNdcs",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "inventoryStockCount",
+            "columnName": "inventoryStockCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryStockDurationSamples",
+            "columnName": "inventoryStockDurationSamples",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryStockDurationSum",
+            "columnName": "inventoryStockDurationSum",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryStockDurationMin",
+            "columnName": "inventoryStockDurationMin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryStockDurationMax",
+            "columnName": "inventoryStockDurationMax",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryStockSealedBottlesScanned",
+            "columnName": "inventoryStockSealedBottlesScanned",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventoryStockNdcs",
+            "columnName": "inventoryStockNdcs",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "originManualTransactions",
+            "columnName": "originManualTransactions",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originRxLabelProceeded",
+            "columnName": "originRxLabelProceeded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originOpenPill",
+            "columnName": "originOpenPill",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "safetyDrugCodeVerified",
+            "columnName": "safetyDrugCodeVerified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "safetyWrongDrugBlocked",
+            "columnName": "safetyWrongDrugBlocked",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "safetySubstituteFlagged",
+            "columnName": "safetySubstituteFlagged",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiryExpiredShown",
+            "columnName": "expiryExpiredShown",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiryBeforeDosageEnd",
+            "columnName": "expiryBeforeDosageEnd",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiryNearShown",
+            "columnName": "expiryNearShown",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "complianceGlovesDetected",
+            "columnName": "complianceGlovesDetected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "complianceGlovesNotDetected",
+            "columnName": "complianceGlovesNotDetected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "complianceHazardousTrayDetected",
+            "columnName": "complianceHazardousTrayDetected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accuracyCountMismatch",
+            "columnName": "accuracyCountMismatch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accuracyVarianceAbsSum",
+            "columnName": "accuracyVarianceAbsSum",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accuracyBackcountPerformed",
+            "columnName": "accuracyBackcountPerformed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accuracyBackcountMismatch",
+            "columnName": "accuracyBackcountMismatch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accuracyRecountAttemptsSum",
+            "columnName": "accuracyRecountAttemptsSum",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accuracyManualEntry",
+            "columnName": "accuracyManualEntry",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_daily_analytics_pharmacyUserId_terminalName_operatorId_businessDate_region",
+            "unique": true,
+            "columnNames": [
+              "pharmacyUserId",
+              "terminalName",
+              "operatorId",
+              "businessDate",
+              "region"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_daily_analytics_pharmacyUserId_terminalName_operatorId_businessDate_region` ON `${TABLE_NAME}` (`pharmacyUserId`, `terminalName`, `operatorId`, `businessDate`, `region`)"
+          },
+          {
+            "name": "index_daily_analytics_businessDate",
+            "unique": false,
+            "columnNames": [
+              "businessDate"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_analytics_businessDate` ON `${TABLE_NAME}` (`businessDate`)"
+          }
+        ]
+      },
+      {
+        "tableName": "analytics_counted",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`kind` TEXT NOT NULL, `entityId` INTEGER NOT NULL, `businessDate` TEXT NOT NULL, `countedSealedQty` INTEGER NOT NULL, `countedLooseLines` INTEGER NOT NULL, PRIMARY KEY(`kind`, `entityId`))",
+        "fields": [
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entityId",
+            "columnName": "entityId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "businessDate",
+            "columnName": "businessDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "countedSealedQty",
+            "columnName": "countedSealedQty",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "countedLooseLines",
+            "columnName": "countedLooseLines",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "kind",
+            "entityId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_analytics_counted_businessDate",
+            "unique": false,
+            "columnNames": [
+              "businessDate"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_analytics_counted_businessDate` ON `${TABLE_NAME}` (`businessDate`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2d67d15a2b257c352ed885b1afd9d695')"
+    ]
+  }
+}

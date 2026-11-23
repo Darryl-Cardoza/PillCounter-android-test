@@ -11,6 +11,7 @@ class BatchSummaryDtoTest {
     private fun sample() = BatchSummaryDto(
         batchId = 1L,
         createdAt = 100L,
+        updatedAt = 100L,
         uniqueNdcCount = 3,
         status = "INPROGRESS",
         bucketId = "bucket",
