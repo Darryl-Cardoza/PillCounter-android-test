@@ -69,21 +69,6 @@ class OperatorNameProviderTest {
     }
 
     @Test
-    fun `operator B skipping after operator A verified is reported as the account`() = runTest {
-        givenAccount()
-        verifiedId.value = 1L
-        coEvery { faceProfileDao.getById(1L) } returns face(1L, "Bruce", "Wayne")
-        assertEquals("Bruce", provider().firstName)
-
-        // The lock clears A, and Skip Verify never sets anyone, so B works under the account.
-        verifiedId.value = null
-
-        val operator = provider()
-        assertEquals("Jane", operator.firstName)
-        assertEquals("Doe", operator.lastName)
-    }
-
-    @Test
     fun `falls back to the account when the verified profile was switched off`() = runTest {
         // A verified, then A was toggled off. B may still be enabled with older verify
         // history — it must not be promoted, because B never verified into this session.

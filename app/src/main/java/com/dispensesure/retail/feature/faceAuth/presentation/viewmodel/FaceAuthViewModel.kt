@@ -506,6 +506,8 @@ class FaceAuthViewModel @Inject constructor(
      * to the logged-in account.
      */
     fun skipVerify() {
+        // The button is hidden when face lock is on; this stops any other caller unlocking anyway.
+        if (sessionLockController.isFaceLockEnabled.value) return
         auditLogger.log(FaceVerifySkipped(previousOperatorProfileId = sessionLockController.previousOperatorProfileId))
         sessionLockController.clearPreviousOperator()
         sessionLockController.unlock()

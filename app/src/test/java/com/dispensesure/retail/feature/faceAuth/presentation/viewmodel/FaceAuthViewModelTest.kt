@@ -216,6 +216,7 @@ class FaceAuthViewModelTest {
         val auditLogger = mockk<AuditLogger>(relaxed = true)
         val sessionLockController = mockk<SessionLockController>(relaxed = true) {
             every { previousOperatorProfileId } returns 3L
+            every { isFaceLockEnabled } returns MutableStateFlow(false)
         }
         val vm = viewModel(sessionLockController = sessionLockController, auditLogger = auditLogger)
 
@@ -233,6 +234,7 @@ class FaceAuthViewModelTest {
         val auditLogger = mockk<AuditLogger>(relaxed = true)
         val sessionLockController = mockk<SessionLockController>(relaxed = true) {
             every { previousOperatorProfileId } returns null
+            every { isFaceLockEnabled } returns MutableStateFlow(false)
         }
         val vm = viewModel(sessionLockController = sessionLockController, auditLogger = auditLogger)
 
@@ -243,12 +245,29 @@ class FaceAuthViewModelTest {
 
     @Test
     fun `skipVerify never marks anyone as verified`() {
-        val sessionLockController = mockk<SessionLockController>(relaxed = true)
+        val sessionLockController = mockk<SessionLockController>(relaxed = true) {
+            every { isFaceLockEnabled } returns MutableStateFlow(false)
+        }
         val vm = viewModel(sessionLockController = sessionLockController)
 
         vm.skipVerify()
 
         verify(exactly = 0) { sessionLockController.onFaceVerified(any()) }
+    }
+
+    @Test
+    fun `skipVerify does nothing when face lock is enabled`() {
+        val auditLogger = mockk<AuditLogger>(relaxed = true)
+        val sessionLockController = mockk<SessionLockController>(relaxed = true) {
+            every { isFaceLockEnabled } returns MutableStateFlow(true)
+        }
+        val vm = viewModel(sessionLockController = sessionLockController, auditLogger = auditLogger)
+
+        vm.skipVerify()
+
+        verify(exactly = 0) { auditLogger.log(any()) }
+        verify(exactly = 0) { sessionLockController.clearPreviousOperator() }
+        verify(exactly = 0) { sessionLockController.unlock() }
     }
 
     @Test
