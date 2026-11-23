@@ -315,7 +315,7 @@ class StockBatchDaoTest {
         stockBatchDao.insert(StockBatchEntity(batchId = 2L, status = BatchStatus.COMPLETED, isSynced = true))
         stockBatchDao.insert(StockBatchEntity(batchId = 3L, status = BatchStatus.INPROGRESS, isSynced = false))
 
-        stockBatchDao.observeUnsyncedCompletedBatches(Region.US).test {
+        stockBatchDao.observeUnsyncedCompletedBatches(Region.US, limit = 100).test {
             val list = awaitItem()
             assertEquals(1, list.size)
             assertEquals(1L, list.first().batchId)
@@ -457,7 +457,7 @@ class StockBatchDaoTest {
         stockBatchDao.insert(StockBatchEntity(batchId = 1L, status = BatchStatus.COMPLETED, region = Region.US))
         stockBatchDao.insert(StockBatchEntity(batchId = 2L, status = BatchStatus.COMPLETED, region = Region.CA))
 
-        assertEquals(listOf(2L), stockBatchDao.observeUnsyncedCompletedBatches(Region.CA).first().map { it.batchId })
+        assertEquals(listOf(2L), stockBatchDao.observeUnsyncedCompletedBatches(Region.CA, limit = 100).first().map { it.batchId })
         assertEquals(1, stockBatchDao.getUnsyncedCompletedBatchCount(Region.US).first())
         // HL7 resends every region's finished batches.
         assertEquals(setOf(1L, 2L), stockBatchDao.getUnsyncedCompletedBatchesOnce().map { it.batchId }.toSet())
@@ -473,5 +473,103 @@ class StockBatchDaoTest {
 
         assertEquals(false, stockBatchDao.getById(1L)?.isDeleted)
         assertEquals(true, stockBatchDao.getById(2L)?.isDeleted)
+    }
+
+    @Test
+    fun `insertNewInProgressBatch stamps updatedAt equal to batchId`() = runTest {
+        val id = stockBatchDao.insertNewInProgressBatch(bucketId = null, region = Region.US)
+
+        val batch = stockBatchDao.getById(id)!!
+        assertEquals(id, batch.updatedAt)
+    }
+
+    @Test
+    fun `softDelete and updateNote bump updatedAt, markAsCompleted sets it to endDateTime`() = runTest {
+        stockBatchDao.insert(StockBatchEntity(batchId = 1L, startDateTime = 1L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 2L, startDateTime = 1L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 3L, startDateTime = 1L))
+
+        stockBatchDao.softDelete(1L, now = 999L)
+        stockBatchDao.markAsCompleted(2L, endDateTime = 500L)
+        stockBatchDao.updateNote(3L, "n", now = 997L)
+
+        assertEquals(999L, stockBatchDao.getById(1L)?.updatedAt)
+        assertEquals(500L, stockBatchDao.getById(2L)?.updatedAt)
+        assertEquals(997L, stockBatchDao.getById(3L)?.updatedAt)
+    }
+
+    @Test
+    fun `softDeleteBatchesByDate bumps updatedAt of deleted rows`() = runTest {
+        stockBatchDao.insert(StockBatchEntity(batchId = 1L, startDateTime = 100L))
+
+        stockBatchDao.softDeleteBatchesByDate(0L, 200L, isCompleted = null, region = Region.US, now = 888L)
+
+        assertEquals(888L, stockBatchDao.getById(1L)?.updatedAt)
+    }
+
+    @Test
+    fun `sync and chunk progress writes do not change updatedAt`() = runTest {
+        stockBatchDao.insert(StockBatchEntity(batchId = 1L, startDateTime = 1L))
+
+        stockBatchDao.markBatchSynced(1L)
+        stockBatchDao.setTotalChunks(1L, 3)
+        stockBatchDao.markChunkAcked(1L, 1)
+
+        assertEquals(1L, stockBatchDao.getById(1L)?.updatedAt)
+    }
+
+    // ───────────────────────── updatedAt ordering (issue #874) ─────────────────────────
+
+    @Test
+    fun `summary queries return updatedAt and keep createdAt on startDateTime`() = runTest {
+        stockBatchDao.insert(StockBatchEntity(batchId = 1L, startDateTime = 100L, updatedAt = 777L))
+
+        val dto = stockBatchDao.getBatchSummaries(0L, Long.MAX_VALUE, Region.US).first().single()
+        assertEquals(100L, dto.createdAt)
+        assertEquals(777L, dto.updatedAt)
+    }
+
+    @Test
+    fun `getBatchSummaries keeps History order by startDateTime`() = runTest {
+        stockBatchDao.insert(StockBatchEntity(batchId = 1L, startDateTime = 100L, updatedAt = 900L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 2L, startDateTime = 200L, updatedAt = 10L))
+
+        val ids = stockBatchDao.getBatchSummaries(0L, Long.MAX_VALUE, Region.US).first().map { it.batchId }
+        assertEquals(listOf(2L, 1L), ids)
+    }
+
+    @Test
+    fun `observeInProgressBatchSummaries is newest updated first with batchId tie-break`() = runTest {
+        stockBatchDao.insert(StockBatchEntity(batchId = 1L, updatedAt = 10L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 2L, updatedAt = 50L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 3L, updatedAt = 10L))
+
+        val ids = stockBatchDao.observeInProgressBatchSummaries(Region.US).first().map { it.batchId }
+        assertEquals(listOf(2L, 3L, 1L), ids)
+    }
+
+    @Test
+    fun `getUnsyncedCompletedBatchesOnce is oldest updated first with batchId tie-break`() = runTest {
+        stockBatchDao.insert(StockBatchEntity(batchId = 1L, status = BatchStatus.COMPLETED, updatedAt = 50L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 2L, status = BatchStatus.COMPLETED, updatedAt = 10L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 3L, status = BatchStatus.COMPLETED, updatedAt = 10L))
+
+        assertEquals(listOf(2L, 3L, 1L), stockBatchDao.getUnsyncedCompletedBatchesOnce().map { it.batchId })
+    }
+
+    @Test
+    fun `observeUnsyncedCompletedBatches is newest updated first and honours limit`() = runTest {
+        stockBatchDao.insert(StockBatchEntity(batchId = 1L, status = BatchStatus.COMPLETED, updatedAt = 10L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 2L, status = BatchStatus.COMPLETED, updatedAt = 30L))
+        stockBatchDao.insert(StockBatchEntity(batchId = 3L, status = BatchStatus.COMPLETED, updatedAt = 20L))
+
+        assertEquals(
+            listOf(2L, 3L, 1L),
+            stockBatchDao.observeUnsyncedCompletedBatches(Region.US, limit = 10).first().map { it.batchId }
+        )
+        assertEquals(
+            listOf(2L, 3L),
+            stockBatchDao.observeUnsyncedCompletedBatches(Region.US, limit = 2).first().map { it.batchId }
+        )
     }
 }

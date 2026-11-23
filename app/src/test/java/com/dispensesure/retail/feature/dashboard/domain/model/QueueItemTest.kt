@@ -24,6 +24,7 @@ class QueueItemTest {
         drugType = "OTC",
         bucketId = bucketId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = 30,
         bottlesJson = "img",
         totalPillCount = 10,
@@ -41,6 +42,7 @@ class QueueItemTest {
     ) = BatchSummaryDto(
         batchId = batchId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         uniqueNdcCount = 3,
         status = "INPROGRESS",
         bucketId = bucketId,
@@ -63,7 +65,8 @@ class QueueItemTest {
         assertTrue(item.isHazardous)
         assertFalse(item.isHighPriority)
         assertTrue(item.isControlled)
-        assertEquals(t.createdAt, item.createdAt)
+        assertEquals(t.updatedAt, item.updatedAt)
+        assertEquals(t.txnId, item.id)
         assertEquals(t.bucketId, item.bucketId)
     }
 
@@ -120,7 +123,8 @@ class QueueItemTest {
         val item = QueueItem.Inventory(batch = b)
 
         assertSame(b, item.batch)
-        assertEquals(b.createdAt, item.createdAt)
+        assertEquals(b.updatedAt, item.updatedAt)
+        assertEquals(b.batchId, item.id)
         assertEquals(b.bucketId, item.bucketId)
     }
 

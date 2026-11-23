@@ -114,6 +114,7 @@ class HistoryRepository @Inject constructor(
                 BatchSummary(
                     batchId = dto.batchId,
                     createdAt = dto.createdAt,
+                    updatedAt = dto.updatedAt,
                     uniqueNdcCount = dto.uniqueNdcCount,
                     status = BatchStatus.valueOf(dto.status),
                     bucketId = dto.bucketId,

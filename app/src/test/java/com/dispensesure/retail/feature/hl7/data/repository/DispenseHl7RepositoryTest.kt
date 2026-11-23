@@ -481,7 +481,7 @@ class DispenseHl7RepositoryTest {
         coVerify(timeout = 3000) { hl7MessageSender.send(any()) }
         // The outbound MSH-10 is persisted as the txnId itself so a later ACK can correlate
         // back to this exact row via getByMessageControlId.
-        coVerify(timeout = 3000) { dispenseTxnDao.updateHl7MessageControlId(1L, "1", any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateHl7MessageControlId(1L, "1") }
     }
 
     // ─────────────────────────────── markTransactionSynced (private, via sendDispense) ───────────────────────────────
@@ -504,7 +504,7 @@ class DispenseHl7RepositoryTest {
 
         repo.sendDispense(1L)
 
-        coVerify(timeout = 3000) { dispenseTxnDao.markTxnSynced(1L, any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.markTxnSynced(1L) }
     }
 
     @Test
@@ -520,7 +520,7 @@ class DispenseHl7RepositoryTest {
 
         repo.sendDispense(1L)
 
-        coVerify(exactly = 0) { dispenseTxnDao.markTxnSynced(any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.markTxnSynced(any()) }
     }
 
     // ─────────────────────────────── handleOrderEdit ───────────────────────────────

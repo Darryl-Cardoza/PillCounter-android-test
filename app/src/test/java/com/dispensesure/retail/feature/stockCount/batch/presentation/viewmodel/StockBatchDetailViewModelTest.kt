@@ -302,7 +302,7 @@ class StockBatchDetailViewModelTest {
         advanceUntilIdle()
 
         assertTrue(done)
-        coVerify(exactly = 1) { stockBatchDao.softDelete(4L) }
+        coVerify(exactly = 1) { stockBatchDao.softDelete(4L, any()) }
         coVerify(exactly = 1) { stockTxnDao.deleteByBatchIds(listOf(4L)) }
     }
 
@@ -316,13 +316,13 @@ class StockBatchDetailViewModelTest {
         advanceUntilIdle()
 
         assertTrue(done)
-        coVerify(exactly = 0) { stockBatchDao.softDelete(any()) }
+        coVerify(exactly = 0) { stockBatchDao.softDelete(any(), any()) }
         coVerify(exactly = 0) { stockTxnDao.deleteByBatchIds(any()) }
     }
 
     @Test
     fun `deleteBatch still calls onDone when dao throws`() = runTest(testDispatcher) {
-        coEvery { stockBatchDao.softDelete(4L) } throws RuntimeException("db error")
+        coEvery { stockBatchDao.softDelete(4L, any()) } throws RuntimeException("db error")
 
         val vm = createViewModel(batchId = 4L)
         advanceUntilIdle()

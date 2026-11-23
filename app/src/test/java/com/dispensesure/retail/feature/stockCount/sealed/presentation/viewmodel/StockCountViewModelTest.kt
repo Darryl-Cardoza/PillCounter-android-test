@@ -1284,7 +1284,7 @@ class StockCountViewModelTest {
         advanceUntilIdle()
 
         coVerify { stockBatchDao.markAsCompleted(7L, any()) }
-        coVerify { stockBatchDao.updateNote(7L, "a note") }
+        coVerify { stockBatchDao.updateNote(7L, "a note", any()) }
         coVerify { stockHl7Repository.sendPendingBatches(firstSendBatchId = 7L) }
         assertTrue(vm.batchEnded.value)
         // Note text never reaches the audit log, only whether there was one and its length.
@@ -1307,7 +1307,7 @@ class StockCountViewModelTest {
         advanceUntilIdle()
 
         coVerify { stockBatchDao.markAsCompleted(7L, any()) }
-        coVerify(exactly = 0) { stockBatchDao.updateNote(any(), any()) }
+        coVerify(exactly = 0) { stockBatchDao.updateNote(any(), any(), any()) }
         coVerify(exactly = 0) { stockHl7Repository.sendPendingBatches(any()) }
         job.cancel()
     }

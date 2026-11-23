@@ -155,6 +155,7 @@ interface DispenseTxnDao {
         """
     SELECT txn.txnId,
            txn.createdAt,
+           txn.updatedAt,
            txn.targetCount,
            txn.bottlesJson,
            txn.isComingFromHL7,
@@ -200,7 +201,7 @@ interface DispenseTxnDao {
                  WHEN 'Low'    THEN 3
                  ELSE 2
              END ASC, /* values correspond to TxnPriority enum names */
-             txn.createdAt ASC
+             txn.updatedAt DESC, txn.txnId DESC
     """
     )
 
@@ -549,12 +550,8 @@ interface DispenseTxnDao {
     )
     suspend fun resetForRecount(txnId: Long, now: Long = System.currentTimeMillis())
 
-    @Query("UPDATE dispense_txn SET hl7MessageControlId = :messageControlId, updatedAt = :now WHERE txnId = :txnId")
-    suspend fun updateHl7MessageControlId(
-        txnId: Long,
-        messageControlId: String,
-        now: Long = System.currentTimeMillis()
-    )
+    @Query("UPDATE dispense_txn SET hl7MessageControlId = :messageControlId WHERE txnId = :txnId")
+    suspend fun updateHl7MessageControlId(txnId: Long, messageControlId: String)
 
     @Query(
         """
@@ -611,6 +608,7 @@ interface DispenseTxnDao {
              THEN subDrug.ndc ELSE drug.ndc END AS ndc,
         txn.bottlesJson,
         txn.createdAt,
+        txn.updatedAt,
         txn.targetCount,
         txn.note,
         txn.bucketId,
@@ -800,7 +798,7 @@ interface DispenseTxnDao {
       AND status = :completedStatus
       AND (isSynced IS NULL OR isSynced = 0)
       AND (rxNo IS NULL OR rxNo NOT LIKE '${TutorialData.RX_PREFIX}%')
-    ORDER BY updatedAt ASC
+    ORDER BY updatedAt ASC, txnId ASC
     """
     )
     fun observePendingHl7Txn(
@@ -825,7 +823,7 @@ interface DispenseTxnDao {
           AND (isSynced IS NULL OR isSynced = 0)
           AND (drugId IS NULL OR drugId NOT IN (SELECT drugId FROM drug_master WHERE ndc = :excludeNdc))
           AND (rxNo IS NULL OR rxNo NOT LIKE '${TutorialData.RX_PREFIX}%')
-        ORDER BY updatedAt ASC
+        ORDER BY updatedAt ASC, txnId ASC
         """
     )
     suspend fun getPendingHl7TxnOnce(
@@ -840,15 +838,11 @@ interface DispenseTxnDao {
     @Query(
         """
         UPDATE dispense_txn
-        SET isSynced = 1,
-            updatedAt = :now
+        SET isSynced = 1
         WHERE txnId = :txnId
         """
     )
-    suspend fun markTxnSynced(
-        txnId: Long,
-        now: Long = System.currentTimeMillis()
-    )
+    suspend fun markTxnSynced(txnId: Long)
 
 
     @Query(
@@ -871,6 +865,7 @@ interface DispenseTxnDao {
         """
     SELECT txn.txnId,
            txn.createdAt,
+           txn.updatedAt,
            txn.targetCount,
            txn.bottlesJson,
            txn.isComingFromHL7,
@@ -909,15 +904,37 @@ interface DispenseTxnDao {
       AND (txn.rxNo IS NULL OR txn.rxNo NOT LIKE '${TutorialData.RX_PREFIX}%')
       AND IFNULL(drug.region, 'US') = :region
     GROUP BY txn.txnId
-    ORDER BY txn.createdAt DESC
+    ORDER BY txn.updatedAt DESC, txn.txnId DESC
+    LIMIT :limit
     """
     )
     fun observeUnsyncedDispenses(
         region: Region,
         completeStatus: CountStatus = CountStatus.COMPLETED,
         forceCompleteStatus: CountStatus = CountStatus.FORCE_COMPLETED,
-        step: String
+        step: String,
+        limit: Int
     ): Flow<List<DispenseTxnWithDrug>>
+
+    /** Total unsynced dispenses, with the same filter as [observeUnsyncedDispenses] but no limit. */
+    @Query(
+        """
+    SELECT COUNT(*)
+    FROM dispense_txn AS txn
+    LEFT JOIN drug_master AS drug
+           ON txn.drugId = drug.drugId
+    WHERE txn.isDeleted = 0
+      AND (txn.status = :completeStatus OR txn.status = :forceCompleteStatus)
+      AND txn.isSynced = 0
+      AND (txn.rxNo IS NULL OR txn.rxNo NOT LIKE '${TutorialData.RX_PREFIX}%')
+      AND IFNULL(drug.region, 'US') = :region
+    """
+    )
+    fun observeUnsyncedDispenseCount(
+        region: Region,
+        completeStatus: CountStatus = CountStatus.COMPLETED,
+        forceCompleteStatus: CountStatus = CountStatus.FORCE_COMPLETED
+    ): Flow<Int>
 
     @Query(
         """

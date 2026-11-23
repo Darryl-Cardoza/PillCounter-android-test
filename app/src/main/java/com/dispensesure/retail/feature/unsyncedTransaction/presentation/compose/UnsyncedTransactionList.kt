@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Button
@@ -21,6 +22,8 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,14 +43,37 @@ import com.dispensesure.retail.feature.history.domain.model.BatchSummary
 import com.dispensesure.retail.feature.history.presentation.compose.BatchHistoryRow
 import com.dispensesure.retail.ui.theme.AppTheme
 
+private const val LOAD_MORE_THRESHOLD = 3
+
 @Composable
 fun UnsyncedTransactionList(
     dispenseList: List<CountItem>,
     batchList: List<BatchSummary>,
+    dispenseTotal: Int = dispenseList.size,
+    batchTotal: Int = batchList.size,
+    onLoadMoreDispenses: () -> Unit = {},
+    onLoadMoreBatches: () -> Unit = {},
     onButtonClick: () -> Unit = {}
 ) {
     val dimens = AppTheme.dimens
     val isEmpty = dispenseList.isEmpty() && batchList.isEmpty()
+    val listState = rememberLazyListState()
+
+    // Near the end of a section, ask for its next page. The ViewModel ignores it if nothing more exists.
+    LaunchedEffect(listState, dispenseList.size, batchList.size) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.key as? String }
+            .collect { key ->
+                when {
+                    key == null -> Unit
+                    key.startsWith("dispense_") &&
+                        dispenseList.indexOfFirst { "dispense_${it.id}" == key } >= dispenseList.size - LOAD_MORE_THRESHOLD ->
+                        onLoadMoreDispenses()
+                    key.startsWith("batch_") &&
+                        batchList.indexOfFirst { "batch_${it.batchId}" == key } >= batchList.size - LOAD_MORE_THRESHOLD ->
+                        onLoadMoreBatches()
+                }
+            }
+    }
 
     if (isEmpty) {
         Box(
@@ -68,6 +94,7 @@ fun UnsyncedTransactionList(
                 .padding(start = dimens.small, end = dimens.small, bottom = dimens.extraSmall)
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = 10.dp, end = 10.dp),
@@ -78,7 +105,7 @@ fun UnsyncedTransactionList(
                     item {
                         SectionHeader(
                             text = stringResource(R.string.dispense),
-                            count = dispenseList.size
+                            count = maxOf(dispenseTotal, dispenseList.size)
                         )
                     }
                     items(dispenseList, key = { "dispense_${it.id}" }) { item ->
@@ -106,14 +133,14 @@ fun UnsyncedTransactionList(
                     item {
                         SectionHeader(
                             text = stringResource(R.string.stock),
-                            count = batchList.size,
+                            count = maxOf(batchTotal, batchList.size),
                             topPadding = if (dispenseList.isNotEmpty()) 8.dp else 0.dp
                         )
                     }
                     items(batchList, key = { "batch_${it.batchId}" }) { batch ->
                         BatchHistoryRow(
                             title = batch.batchId.toString(),
-                            dateTime = batch.createdAt.toFormattedDate(LocalRegion.current),
+                            dateTime = batch.updatedAt.toFormattedDate(LocalRegion.current),
                             bucketId = batch.bucketId,
                             count = batch.uniqueNdcCount.toString(),
                             isPrescription = batch.requestIdFromPMS != null,

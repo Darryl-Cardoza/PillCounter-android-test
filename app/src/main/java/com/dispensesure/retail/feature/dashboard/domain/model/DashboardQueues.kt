@@ -77,7 +77,7 @@ private fun QueueItem.Inventory.matches(filter: KpiFilter): Boolean = when (filt
     KpiFilter.DISP_CONTROLLED, KpiFilter.DISP_HAZARDOUS -> false
 }
 
-// Keeps the DAO order: priority, then oldest first.
+// Keeps the DAO order: priority, then newest updated first.
 internal fun List<DispenseTxnWithDrug>.toPendingDispenseItems(region: Region): List<QueueItem.Dispense> =
     map { txn ->
         QueueItem.Dispense(
@@ -88,9 +88,12 @@ internal fun List<DispenseTxnWithDrug>.toPendingDispenseItems(region: Region): L
         )
     }
 
-// Oldest batch first.
+internal val queueNewestFirst: Comparator<QueueItem> =
+    compareByDescending<QueueItem> { it.updatedAt }.thenByDescending { it.id }
+
+// Newest updated batch first.
 internal fun List<BatchSummaryDto>.toPendingInventoryItems(): List<QueueItem.Inventory> =
-    sortedBy { it.createdAt }.map { QueueItem.Inventory(batch = it) }
+    map { QueueItem.Inventory(batch = it) }.sortedWith(queueNewestFirst)
 
 // Completed dispenses and completed batches, newest first.
 internal fun recentActivityItems(
@@ -107,6 +110,7 @@ internal fun recentActivityItems(
                 drugType = completedTxn.drugType,
                 bucketId = completedTxn.bucketId,
                 createdAt = completedTxn.createdAt,
+                updatedAt = completedTxn.updatedAt,
                 targetCount = completedTxn.targetCount,
                 bottlesJson = completedTxn.bottlesJson,
                 totalPillCount = completedTxn.pillCount ?: 0,
@@ -127,5 +131,5 @@ internal fun recentActivityItems(
     val inventoryItems = batches
         .filter { it.status == BatchStatus.COMPLETED.name }
         .map { QueueItem.Inventory(batch = it) }
-    return (dispenseItems + inventoryItems).sortedByDescending { it.createdAt }
+    return (dispenseItems + inventoryItems).sortedWith(queueNewestFirst)
 }

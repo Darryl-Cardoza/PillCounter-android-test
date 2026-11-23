@@ -52,6 +52,7 @@ class AppDatabaseMigrationsTest {
         // be brought all the way up too — otherwise this compares v7 against the latest and
         // fails whenever a later migration touches one of these tables.
         AppDatabaseMigrations.MIGRATION_8_9.migrate(v6Database)
+        AppDatabaseMigrations.MIGRATION_11_12.migrate(v6Database)
 
         val freshV7Database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries().build()
@@ -129,6 +130,60 @@ class AppDatabaseMigrationsTest {
         assertEquals(freshV10Sqlite.columnsOf("daily_analytics"), v9Database.columnsOf("daily_analytics"))
         assertEquals(freshV10Sqlite.columnsOf("analytics_counted"), v9Database.columnsOf("analytics_counted"))
         freshV10Database.close()
+    }
+
+    @Test
+    fun `migration 11 to 12 fills stock_batch updatedAt from end time, else start time`() {
+        val v11Database = openV11StockBatchDatabase()
+        v11Database.insertBatch(batchId = 1L, startDateTime = 100L, endDateTime = 500L)
+        v11Database.insertBatch(batchId = 2L, startDateTime = 200L, endDateTime = null)
+
+        AppDatabaseMigrations.MIGRATION_11_12.migrate(v11Database)
+
+        v11Database.query("SELECT batchId, updatedAt FROM stock_batch ORDER BY batchId").use { cursor ->
+            val updatedAtById = buildMap { while (cursor.moveToNext()) put(cursor.getLong(0), cursor.getLong(1)) }
+            assertEquals(mapOf(1L to 500L, 2L to 200L), updatedAtById)
+        }
+    }
+
+    @Test
+    fun `migrated stock_batch matches a freshly created v12 stock_batch`() {
+        val v11Database = openV11StockBatchDatabase()
+        AppDatabaseMigrations.MIGRATION_11_12.migrate(v11Database)
+
+        val freshV12Database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val freshV12Sqlite = freshV12Database.openHelper.writableDatabase
+
+        assertEquals(freshV12Sqlite.columnsOf("stock_batch"), v11Database.columnsOf("stock_batch"))
+        freshV12Database.close()
+    }
+
+    // stock_batch exactly as schema v11 created it.
+    private fun openV11StockBatchDatabase(): SupportSQLiteDatabase {
+        val v11Database = openEmptyDatabase(version = 11)
+        v11Database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `stock_batch` (`batchId` INTEGER NOT NULL, `startDateTime` INTEGER NOT NULL, " +
+                "`endDateTime` INTEGER, `status` TEXT NOT NULL, `isDeleted` INTEGER NOT NULL, `note` TEXT, " +
+                "`bucketId` TEXT, `requestIdFromPMS` TEXT, `isSynced` INTEGER NOT NULL, " +
+                "`lastAckedChunkIndex` INTEGER NOT NULL, `totalChunks` INTEGER, `totalNdcs` INTEGER, " +
+                "`userName` TEXT, `region` TEXT NOT NULL, `orderReferenceFromPMS` TEXT, PRIMARY KEY(`batchId`))"
+        )
+        return v11Database
+    }
+
+    private fun SupportSQLiteDatabase.insertBatch(batchId: Long, startDateTime: Long, endDateTime: Long?) {
+        val batchRow = ContentValues().apply {
+            put("batchId", batchId)
+            put("startDateTime", startDateTime)
+            put("endDateTime", endDateTime)
+            put("status", "COMPLETED")
+            put("isDeleted", 0)
+            put("isSynced", 0)
+            put("lastAckedChunkIndex", 0)
+            put("region", "US")
+        }
+        insert("stock_batch", SQLiteDatabase.CONFLICT_ABORT, batchRow)
     }
 
     private fun openEmptyDatabase(version: Int): SupportSQLiteDatabase {

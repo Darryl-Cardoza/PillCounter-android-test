@@ -200,6 +200,7 @@ class DashboardViewModelTest {
         drugType = drugType,
         bucketId = bucketId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = 10,
         bottlesJson = null,
         totalPillCount = 0,
@@ -218,6 +219,7 @@ class DashboardViewModelTest {
     ) = BatchSummaryDto(
         batchId = batchId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         uniqueNdcCount = 3,
         status = status,
         bucketId = bucketId,
@@ -239,6 +241,7 @@ class DashboardViewModelTest {
         ndc = "ndc$txnId",
         bottlesJson = null,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = 10,
         note = null,
         bucketId = null,
@@ -644,7 +647,7 @@ class DashboardViewModelTest {
 
         val state = vm.uiState.value
         assertEquals(listOf(2L, 1L), state.dispenseQueue.map { it.txn.txnId })
-        assertEquals(listOf(10L, 11L), state.inventoryQueue.map { it.batch.batchId })
+        assertEquals(listOf(11L, 10L), state.inventoryQueue.map { it.batch.batchId })
         assertEquals(1, state.kpiCounts[KpiFilter.DISP_HIGH_PRIORITY])
         assertEquals(2, state.kpiCounts[KpiFilter.DISP_PENDING])
         assertEquals(1, state.kpiCounts[KpiFilter.DISP_CONTROLLED])
