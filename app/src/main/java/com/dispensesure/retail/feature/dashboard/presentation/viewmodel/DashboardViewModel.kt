@@ -461,6 +461,10 @@ class DashboardViewModel @Inject constructor(
                             val allowLocalStorage = detail.settings?.allowLocalStorage ?: true
                             logServerConfigChange(ServerSetting.ALLOW_LOCAL_STORAGE, preferenceHelper.isAllowLocalStorage(), allowLocalStorage)
                             preferenceHelper.setAllowLocalStorage(allowLocalStorage)
+                            // Persist is_facelock_enabled so the lock screen knows whether Skip Verify is allowed.
+                            val faceLockEnabled = detail.settings?.isFaceLockEnabled ?: true
+                            logServerConfigChange(ServerSetting.FACE_LOCK_ENABLED, preferenceHelper.isFaceLockEnabled(), faceLockEnabled)
+                            preferenceHelper.setFaceLockEnabled(faceLockEnabled)
                             // Persist bypass_ssl so HL7 MLLP connections know whether to skip
                             // TLS certificate verification for this pharmacy's PMS.
                             detail.settings?.bypassSSL?.let {

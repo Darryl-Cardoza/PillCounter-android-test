@@ -72,6 +72,7 @@ fun SessionLockOverlayScreen(
 ) {
     var stage by remember { mutableStateOf(if (startOnScan) LockStage.SCANNING else LockStage.LOCKED) }
     val rawVerifyState by viewModel.verifyState.collectAsState()
+    val faceLockEnabled by viewModel.isFaceLockEnabled.collectAsState()
 
     // The ViewModel is activity-scoped, so the last lock's result is still here.
     // Ignore it until this lock verifies, or "Welcome back" flashes for a frame.
@@ -98,7 +99,9 @@ fun SessionLockOverlayScreen(
                 onVerifyWithFace = {
                     startVerify()
                     stage = LockStage.SCANNING
-                }
+                },
+                showSkip = !faceLockEnabled,
+                onSkip = { viewModel.skipVerify() }
             )
 
             verifyState is VerifyState.Matched -> {
@@ -108,7 +111,9 @@ fun SessionLockOverlayScreen(
 
             verifyState is VerifyState.NotRecognized -> LockNotRecognizedStep(
                 onTryAgain = { startVerify() },
-                onCancel = { stage = LockStage.LOCKED }
+                onCancel = { stage = LockStage.LOCKED },
+                showSkip = !faceLockEnabled,
+                onSkip = { viewModel.skipVerify() }
             )
 
             else -> ScanCameraStep(
@@ -142,7 +147,7 @@ private fun ScanCameraStep(
 }
 
 @Composable
-private fun LockedStep(onVerifyWithFace: () -> Unit) {
+private fun LockedStep(onVerifyWithFace: () -> Unit, showSkip: Boolean, onSkip: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -180,13 +185,25 @@ private fun LockedStep(onVerifyWithFace: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium
             )
         }
-        ActionButtonPrimary(
-            text = stringResource(R.string.session_locked_verify_button).uppercase(),
-            onClick = onVerifyWithFace,
+        Row(
             modifier = Modifier.align(Alignment.BottomCenter),
-            color = MaterialTheme.colorScheme.primary,
-            fixedWidth = false
-        )
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (showSkip) {
+                HollowButton(
+                    text = stringResource(R.string.session_locked_skip_button).uppercase(),
+                    onClick = onSkip,
+                    color = MaterialTheme.colorScheme.primary,
+                    fixedWidth = false
+                )
+            }
+            ActionButtonPrimary(
+                text = stringResource(R.string.session_locked_verify_button).uppercase(),
+                onClick = onVerifyWithFace,
+                color = MaterialTheme.colorScheme.primary,
+                fixedWidth = false
+            )
+        }
     }
 }
 
@@ -234,7 +251,12 @@ private fun ResumingStep(firstName: String, onResumed: () -> Unit) {
 }
 
 @Composable
-private fun LockNotRecognizedStep(onTryAgain: () -> Unit, onCancel: () -> Unit) {
+private fun LockNotRecognizedStep(
+    onTryAgain: () -> Unit,
+    onCancel: () -> Unit,
+    showSkip: Boolean,
+    onSkip: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -277,14 +299,16 @@ private fun LockNotRecognizedStep(onTryAgain: () -> Unit, onCancel: () -> Unit) 
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             HollowButton(
-                text = stringResource(R.string.cancel).uppercase(),
-                onClick = onCancel,
-                color = MaterialTheme.colorScheme.primary
+                text = stringResource(if (showSkip) R.string.session_locked_skip_button else R.string.cancel).uppercase(),
+                onClick = if (showSkip) onSkip else onCancel,
+                color = MaterialTheme.colorScheme.primary,
+                fixedWidth = !showSkip
             )
             ActionButtonPrimary(
                 text = stringResource(R.string.face_verify_try_again).uppercase(),
                 onClick = onTryAgain,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                fixedWidth = !showSkip
             )
         }
     }
