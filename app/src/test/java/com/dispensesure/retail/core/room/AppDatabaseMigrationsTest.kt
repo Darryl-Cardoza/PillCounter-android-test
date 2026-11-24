@@ -129,7 +129,9 @@ class AppDatabaseMigrationsTest {
             .allowMainThreadQueries().build()
         val freshV10Sqlite = freshV10Database.openHelper.writableDatabase
 
-        assertEquals(freshV10Sqlite.columnsOf("daily_analytics"), v9Database.columnsOf("daily_analytics"))
+        // safetyExpiredBlocked came later, in v13 → v14.
+        val v10Columns = freshV10Sqlite.columnsOf("daily_analytics").filterNot { it[0] == "safetyExpiredBlocked" }.toSet()
+        assertEquals(v10Columns, v9Database.columnsOf("daily_analytics"))
         assertEquals(freshV10Sqlite.columnsOf("analytics_counted"), v9Database.columnsOf("analytics_counted"))
         freshV10Database.close()
     }
@@ -159,6 +161,85 @@ class AppDatabaseMigrationsTest {
 
         assertEquals(freshV13Sqlite.columnsOf("stock_batch"), v12Database.columnsOf("stock_batch"))
         freshV13Database.close()
+    }
+
+    @Test
+    fun `migration 13 to 14 adds empty dosage columns and keeps existing rows`() {
+        val v13Database = openV13Database()
+        v13Database.execSQL(
+            "INSERT INTO dispense_txn (txnId, status, isSubstitute, rxNo, isDeleted, createdAt, updatedAt, isGlovesPresent) " +
+                "VALUES (7, 'PARTIAL', 0, 'RX-7', 0, 1, 1, 0)"
+        )
+
+        AppDatabaseMigrations.MIGRATION_13_14.migrate(v13Database)
+
+        v13Database.query("SELECT rxNo, dosageStartDate, dosageEndDate FROM dispense_txn WHERE txnId = 7").use { cursor ->
+            cursor.moveToFirst()
+            assertEquals("RX-7", cursor.getString(0))
+            assertEquals(true, cursor.isNull(1))
+            assertEquals(true, cursor.isNull(2))
+        }
+    }
+
+    @Test
+    fun `migrated dispense_txn and daily_analytics match a freshly created v14`() {
+        val v13Database = openV13Database()
+        AppDatabaseMigrations.MIGRATION_13_14.migrate(v13Database)
+
+        val freshV14Database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val freshV14Sqlite = freshV14Database.openHelper.writableDatabase
+
+        assertEquals(freshV14Sqlite.columnsOf("dispense_txn"), v13Database.columnsOf("dispense_txn"))
+        assertEquals(freshV14Sqlite.columnsOf("daily_analytics"), v13Database.columnsOf("daily_analytics"))
+        freshV14Database.close()
+    }
+
+    // dispense_txn and daily_analytics exactly as schema v13 created them.
+    private fun openV13Database(): SupportSQLiteDatabase {
+        val v13Database = openEmptyDatabase(version = 13)
+        v13Database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `dispense_txn` (`txnId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`userLocalId` INTEGER, `drugId` INTEGER, `targetCount` INTEGER, `status` TEXT NOT NULL, `note` TEXT, " +
+                "`isSubstitute` INTEGER NOT NULL, `rxNo` TEXT, `refillNo` TEXT, `sigDirections` TEXT, " +
+                "`frequencyCode` TEXT, `refillsRemaining` INTEGER, `isDeleted` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isComingFromHL7` INTEGER, " +
+                "`isSynced` INTEGER, `isNdcVerified` INTEGER, `bucketId` TEXT, `substitutedDrugId` INTEGER, " +
+                "`workflowStep` TEXT, `priority` TEXT, `isGlovesPresent` INTEGER NOT NULL, " +
+                "`hazardousTrayDetected` INTEGER, `hl7MessageControlId` TEXT, `hl7SequenceNumber` TEXT, " +
+                "`transactionOrderId` TEXT, `bottlesJson` TEXT, `operatorFirstName` TEXT, `operatorLastName` TEXT)"
+        )
+        v13Database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `daily_analytics` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`pharmacyUserId` TEXT NOT NULL, `terminalName` TEXT NOT NULL, `operatorId` TEXT NOT NULL, " +
+                "`businessDate` TEXT NOT NULL, `region` TEXT NOT NULL, `appVersion` TEXT NOT NULL, " +
+                "`timezoneOffsetMin` INTEGER NOT NULL, `uploadAttempts` INTEGER NOT NULL, `nextAttemptAt` INTEGER NOT NULL, " +
+                "`dispenseNormalCount` INTEGER NOT NULL, `dispenseNormalDurationSamples` INTEGER NOT NULL, " +
+                "`dispenseNormalDurationSum` INTEGER NOT NULL, `dispenseNormalDurationMin` INTEGER NOT NULL, " +
+                "`dispenseNormalDurationMax` INTEGER NOT NULL, `dispenseControlledCount` INTEGER NOT NULL, " +
+                "`dispenseControlledDurationSamples` INTEGER NOT NULL, `dispenseControlledDurationSum` INTEGER NOT NULL, " +
+                "`dispenseControlledDurationMin` INTEGER NOT NULL, `dispenseControlledDurationMax` INTEGER NOT NULL, " +
+                "`dispenseHazardousCount` INTEGER NOT NULL, `dispenseHazardousDurationSamples` INTEGER NOT NULL, " +
+                "`dispenseHazardousDurationSum` INTEGER NOT NULL, `dispenseHazardousDurationMin` INTEGER NOT NULL, " +
+                "`dispenseHazardousDurationMax` INTEGER NOT NULL, `inventoryCycleCount` INTEGER NOT NULL, " +
+                "`inventoryCycleDurationSamples` INTEGER NOT NULL, `inventoryCycleDurationSum` INTEGER NOT NULL, " +
+                "`inventoryCycleDurationMin` INTEGER NOT NULL, `inventoryCycleDurationMax` INTEGER NOT NULL, " +
+                "`inventoryCycleSealedBottlesScanned` INTEGER NOT NULL, `inventoryCycleNdcs` TEXT, " +
+                "`inventoryStockCount` INTEGER NOT NULL, `inventoryStockDurationSamples` INTEGER NOT NULL, " +
+                "`inventoryStockDurationSum` INTEGER NOT NULL, `inventoryStockDurationMin` INTEGER NOT NULL, " +
+                "`inventoryStockDurationMax` INTEGER NOT NULL, `inventoryStockSealedBottlesScanned` INTEGER NOT NULL, " +
+                "`inventoryStockNdcs` TEXT, `originManualTransactions` INTEGER NOT NULL, " +
+                "`originRxLabelProceeded` INTEGER NOT NULL, `originOpenPill` INTEGER NOT NULL, " +
+                "`safetyDrugCodeVerified` INTEGER NOT NULL, `safetyWrongDrugBlocked` INTEGER NOT NULL, " +
+                "`safetySubstituteFlagged` INTEGER NOT NULL, `expiryExpiredShown` INTEGER NOT NULL, " +
+                "`expiryBeforeDosageEnd` INTEGER NOT NULL, `expiryNearShown` INTEGER NOT NULL, " +
+                "`complianceGlovesDetected` INTEGER NOT NULL, `complianceGlovesNotDetected` INTEGER NOT NULL, " +
+                "`complianceHazardousTrayDetected` INTEGER NOT NULL, `accuracyCountMismatch` INTEGER NOT NULL, " +
+                "`accuracyVarianceAbsSum` INTEGER NOT NULL, `accuracyBackcountPerformed` INTEGER NOT NULL, " +
+                "`accuracyBackcountMismatch` INTEGER NOT NULL, `accuracyRecountAttemptsSum` INTEGER NOT NULL, " +
+                "`accuracyManualEntry` INTEGER NOT NULL)"
+        )
+        return v13Database
     }
 
     // stock_batch exactly as schema v11 created it (no `updatedAt`).

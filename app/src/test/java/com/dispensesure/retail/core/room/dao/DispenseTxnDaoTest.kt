@@ -378,6 +378,37 @@ class DispenseTxnDaoTest {
     }
 
     @Test
+    fun `updateFromHl7Edit with a window replaces the stored one`() = runTest {
+        val id = dispenseTxnDao.insertIgnore(baseTxn().copy(dosageStartDate = "20260101", dosageEndDate = "20260131"))
+        drugDao.insertIgnore(DrugMasterEntity(drugId = 1L, ndc = "HL7-1"))
+
+        dispenseTxnDao.updateFromHl7Edit(
+            txnId = id, drugId = 1L, targetCount = 10, priority = TxnPriority.Low,
+            sigDirections = null, frequencyCode = null, refillsRemaining = null, status = null,
+            dosageStartDate = "20260201", dosageEndDate = "20260221",
+        )
+
+        val updated = dispenseTxnDao.getById(id)!!
+        assertEquals("20260201", updated.dosageStartDate)
+        assertEquals("20260221", updated.dosageEndDate)
+    }
+
+    @Test
+    fun `updateFromHl7Edit with null dates keeps the stored window`() = runTest {
+        val id = dispenseTxnDao.insertIgnore(baseTxn().copy(dosageStartDate = "20260101", dosageEndDate = "20260131"))
+        drugDao.insertIgnore(DrugMasterEntity(drugId = 1L, ndc = "HL7-1"))
+
+        dispenseTxnDao.updateFromHl7Edit(
+            txnId = id, drugId = 1L, targetCount = 10, priority = TxnPriority.Low,
+            sigDirections = null, frequencyCode = null, refillsRemaining = null, status = null,
+        )
+
+        val updated = dispenseTxnDao.getById(id)!!
+        assertEquals("20260101", updated.dosageStartDate)
+        assertEquals("20260131", updated.dosageEndDate)
+    }
+
+    @Test
     fun `deleteAllTransactions removes every row`() = runTest {
         dispenseTxnDao.insertIgnore(baseTxn())
         dispenseTxnDao.insertIgnore(baseTxn())
@@ -784,6 +815,18 @@ class DispenseTxnDaoTest {
         val result = dispenseTxnDao.getDispenseTxnDetail(txnId)!!
         assertEquals("Ibuprofen", result.drugName)
         assertEquals(10, result.totalPillCount)
+    }
+
+    @Test
+    fun `getDispenseTxnDetail returns rx and dosage dates`() = runTest {
+        val txnId = dispenseTxnDao.insertIgnore(
+            baseTxn(rxNo = "RX-9").copy(dosageStartDate = "20260201", dosageEndDate = "20260221")
+        )
+
+        val result = dispenseTxnDao.getDispenseTxnDetail(txnId)!!
+        assertEquals("RX-9", result.rxNo)
+        assertEquals("20260201", result.dosageStartDate)
+        assertEquals("20260221", result.dosageEndDate)
     }
 
     @Test

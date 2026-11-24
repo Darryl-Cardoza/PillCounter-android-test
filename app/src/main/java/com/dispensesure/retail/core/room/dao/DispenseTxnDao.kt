@@ -405,6 +405,8 @@ interface DispenseTxnDao {
      * @param targetCount New requested quantity.
      * @param priority    New priority from ZPR segment.
      * @param now         Timestamp; defaults to [System.currentTimeMillis].
+     * @param dosageStartDate New Rx window (`yyyyMMdd`); null keeps the stored one.
+     * @param dosageEndDate   New Rx window end; null keeps the stored one.
      */
     @Query(
         """
@@ -416,6 +418,8 @@ interface DispenseTxnDao {
             frequencyCode    = CASE WHEN :frequencyCode    IS NULL THEN frequencyCode    ELSE :frequencyCode    END,
             refillsRemaining = CASE WHEN :refillsRemaining IS NULL THEN refillsRemaining ELSE :refillsRemaining END,
             status           = CASE WHEN :status           IS NULL THEN status           ELSE :status           END,
+            dosageStartDate  = CASE WHEN :dosageStartDate  IS NULL THEN dosageStartDate  ELSE :dosageStartDate  END,
+            dosageEndDate    = CASE WHEN :dosageEndDate    IS NULL THEN dosageEndDate    ELSE :dosageEndDate    END,
             isSynced         = 0,
             updatedAt        = :now
         WHERE txnId = :txnId
@@ -430,7 +434,9 @@ interface DispenseTxnDao {
         frequencyCode: String?,
         refillsRemaining: Int?,
         status: CountStatus?,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        dosageStartDate: String? = null,
+        dosageEndDate: String? = null,
     )
 
     @Query(
@@ -515,6 +521,9 @@ interface DispenseTxnDao {
         dm.drugName AS requestedDrugName,
         dm.ndc AS requestedNdc,
         pct.workflowStep,
+        pct.rxNo,
+        pct.dosageStartDate,
+        pct.dosageEndDate,
         CASE WHEN pct.isSubstitute = 1 AND subDrug.drugImagePath IS NOT NULL
              THEN subDrug.drugImagePath ELSE dm.drugImagePath END AS drugImage
     FROM dispense_txn AS pct

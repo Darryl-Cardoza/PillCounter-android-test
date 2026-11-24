@@ -279,6 +279,7 @@ class DashboardViewModelTest {
         terminals: List<Terminal>? = null,
         barcodeFormat: String? = null,
         isFaceLockEnabled: Boolean? = null,
+        drugExpiryWarningDays: Int? = null,
     ) = UserDetail(
         profile = UserProfile(
             fName = "F",
@@ -301,6 +302,7 @@ class DashboardViewModelTest {
             terminals = terminals,
             barcodeFormat = barcodeFormat,
             isFaceLockEnabled = isFaceLockEnabled,
+            drugExpiryWarningDays = drugExpiryWarningDays,
         ),
     )
 
@@ -895,6 +897,32 @@ class DashboardViewModelTest {
         assertFalse(vm.uiState.value.isLoadingUserDetail)
         // no persistence because data was null (saveUserId only runs in the non-null branch).
         verify(exactly = 0) { preferenceHelper.saveUserId(any()) }
+    }
+
+    @Test
+    fun `fetchUserDetail caches the drug expiry warning days`() = runTest(testDispatcher) {
+        every { preferenceHelper.getAccessToken() } returns "tok"
+        coEvery { userDetailRepository.getUserDetail("tok") } returns
+            Result.success(ApiResponse(200, true, "ok", null, userDetail(drugExpiryWarningDays = 30)))
+
+        createViewModel()
+        advanceUntilIdle()
+
+        verify(exactly = 1) { preferenceHelper.setDrugExpiryWarningDays(30) }
+        verify(exactly = 0) { preferenceHelper.resetDrugExpiryWarningDays() }
+    }
+
+    @Test
+    fun `fetchUserDetail without drug expiry warning days resets the cached value`() = runTest(testDispatcher) {
+        every { preferenceHelper.getAccessToken() } returns "tok"
+        coEvery { userDetailRepository.getUserDetail("tok") } returns
+            Result.success(ApiResponse(200, true, "ok", null, userDetail()))
+
+        createViewModel()
+        advanceUntilIdle()
+
+        verify(exactly = 1) { preferenceHelper.resetDrugExpiryWarningDays() }
+        verify(exactly = 0) { preferenceHelper.setDrugExpiryWarningDays(any()) }
     }
 
     @Test

@@ -58,14 +58,25 @@ sealed interface DomainEvent {
     data object RxLabelProceeded : DomainEvent
 
     /**
+     * An expiry warning was shown for a scanned stock bottle.
+     *
+     * @property kind Which warning. Its own enum, so `core` never imports the expiry feature.
+     */
+    data class ExpiryWarningShown(val kind: ExpiryShownKind) : DomainEvent
+
+    /** The expiry warning categories counted by analytics. Expires-today counts as near expiry. */
+    enum class ExpiryShownKind { EXPIRED, BEFORE_DOSAGE_END, NEAR_EXPIRY }
+
+    /**
      * Why a count was refused — see [CountBlocked].
      *
-     * Expiry is not here. The app has no expiry check that can refuse a count, so an `EXPIRED`
-     * reason would be a value nothing could ever post, and the counter it fed is not on the upload
-     * contract either. Add it alongside the flow that raises it.
+     * `EXPIRED` is counted on the device only; the upload contract has no field for it.
      */
     enum class BlockReason {
         /** The scanned container is a different drug than the order expects. */
         WRONG_DRUG,
+
+        /** The operator rejected a bottle that the dispense expiry check blocked. */
+        EXPIRED,
     }
 }

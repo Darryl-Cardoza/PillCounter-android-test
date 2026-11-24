@@ -2,6 +2,7 @@ package com.dispensesure.retail.feature.hl7.parsing
 
 import com.dispensesure.retail.core.room.models.enums.TxnPriority
 import com.dispensesure.retail.core.utils.logger.AppLogger
+import com.dispensesure.retail.feature.expiry.domain.DosageWindowParser
 import com.dispensesure.retail.feature.hl7.parsing.model.OrderGroup
 import org.rite.hl7.model.HL7Message
 import org.rite.hl7.model.segment.MSHSegment
@@ -131,6 +132,7 @@ class Hl7Parser @Inject constructor() {
         val prescriberId = orc.orderingProviderId?.trim()?.takeIf { it.isNotBlank() }
         val prescriberDea = rxe?.orderingProviderDeaNumber?.trim()?.takeIf { it.isNotBlank() }
         val facilityName = orc.orderingFacility?.trim()?.takeIf { it.isNotBlank() }
+        val dosageWindow = DosageWindowParser.fromStandard(tq1, orc)
 
         return OrderGroup(
             messageControlId = msh?.messageControlId.orEmpty(),
@@ -159,6 +161,8 @@ class Hl7Parser @Inject constructor() {
             sigDirections = sigDirections,
             frequencyCode = frequencyCode,
             refillsRemaining = pendingRefills,
+            dosageStartDate = dosageWindow?.start,
+            dosageEndDate = dosageWindow?.end,
             prescriberFamilyName = prescriberFamilyName,
             prescriberGivenName = prescriberGivenName,
             prescriberId = prescriberId,

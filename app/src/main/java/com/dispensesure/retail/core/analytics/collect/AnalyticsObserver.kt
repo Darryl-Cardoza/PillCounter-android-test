@@ -70,6 +70,7 @@ class AnalyticsObserver(
                     is DomainEvent.StockBatchCompleted -> safe("StockBatchCompleted") { handleStockBatchCompleted(event) }
                     is DomainEvent.CountBlocked -> safe("CountBlocked") { handleCountBlocked(event) }
                     is DomainEvent.RxLabelProceeded -> safe("RxLabelProceeded") { handleRxLabel() }
+                    is DomainEvent.ExpiryWarningShown -> safe("ExpiryWarningShown") { handleExpiryShown(event) }
                 }
             }
         }
@@ -234,6 +235,16 @@ class AnalyticsObserver(
     private suspend fun handleCountBlocked(event: DomainEvent.CountBlocked) {
         val field = when (event.reason) {
             DomainEvent.BlockReason.WRONG_DRUG -> AnalyticsField.SAFETY_WRONG_DRUG_BLOCKED
+            DomainEvent.BlockReason.EXPIRED -> AnalyticsField.SAFETY_EXPIRED_BLOCKED
+        }
+        applyAnalytics(listOf(AnalyticsIncrement(field, 1L)), emptyList(), emptyList())
+    }
+
+    private suspend fun handleExpiryShown(event: DomainEvent.ExpiryWarningShown) {
+        val field = when (event.kind) {
+            DomainEvent.ExpiryShownKind.EXPIRED -> AnalyticsField.EXPIRY_EXPIRED_SHOWN
+            DomainEvent.ExpiryShownKind.BEFORE_DOSAGE_END -> AnalyticsField.EXPIRY_BEFORE_DOSAGE_END
+            DomainEvent.ExpiryShownKind.NEAR_EXPIRY -> AnalyticsField.EXPIRY_NEAR_SHOWN
         }
         applyAnalytics(listOf(AnalyticsIncrement(field, 1L)), emptyList(), emptyList())
     }

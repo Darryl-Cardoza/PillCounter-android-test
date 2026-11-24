@@ -43,6 +43,7 @@ import com.dispensesure.retail.feature.hl7.data.Hl7ConfigProvider
 import com.dispensesure.retail.feature.hl7.notification.Hl7Notifier
 import com.dispensesure.retail.feature.hl7.order.NativeOrderKey
 import com.dispensesure.retail.feature.hl7.parsing.Hl7DrugResolver
+import com.dispensesure.retail.feature.expiry.domain.DosageWindowParser
 import com.dispensesure.retail.feature.hl7.parsing.Hl7Parser
 import com.dispensesure.retail.feature.hl7.util.DispenseMessageBuilder
 import com.dispensesure.retail.feature.hl7.util.isRejectAck
@@ -60,6 +61,7 @@ import kotlinx.coroutines.sync.withLock
 import org.rite.hl7.model.HL7Message
 import org.rite.hl7.model.segment.ORCSegment
 import org.rite.hl7.model.segment.RXESegment
+import org.rite.hl7.model.segment.TQ1Segment
 import org.rite.hl7.model.segment.ZDRSegment
 import org.rite.hl7.model.segment.ZINSegment
 import org.rite.hl7.model.segment.ZNISegment
@@ -598,6 +600,7 @@ class DispenseHl7Repository @Inject constructor(
         val finalDrug = zdrResolveDrug(ndc, drug.name) ?: return
         val drugId = drugMasterDao.upsertPreservingId(finalDrug)
         val priority = Hl7Parser.mapPriority(zdr.priority)
+        val dosageWindow = DosageWindowParser.fromRaw(zdr.dosageStartDate, zdr.dosageEndDate)
 
         val txnId: Long
         if (existing != null) {
@@ -612,6 +615,8 @@ class DispenseHl7Repository @Inject constructor(
                     maxOf(0, allowed - (fillNo.toIntOrNull() ?: 0))
                 },
                 status = null,
+                dosageStartDate = dosageWindow?.start,
+                dosageEndDate = dosageWindow?.end,
             )
             txnId = existing.txnId
             logger.i("ZDR $label: updated existing txnId=$txnId orderKey=$resolvedKey ndc=$ndc")
@@ -635,6 +640,8 @@ class DispenseHl7Repository @Inject constructor(
                 refillsRemaining = zdr.refillsAllowed.trim().toIntOrNull()?.let { allowed ->
                     maxOf(0, allowed - (fillNo.toIntOrNull() ?: 0))
                 },
+                dosageStartDate = dosageWindow?.start,
+                dosageEndDate = dosageWindow?.end,
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
             logger.i("ZDR $label: created txnId=$txnId hl7MessageControlId=$messageControlId orderKey=$resolvedKey ndc=$ndc")
@@ -692,6 +699,8 @@ class DispenseHl7Repository @Inject constructor(
         val ndc = drug.ndc.trim()
         val finalDrug = zdrResolveDrug(ndc, drug.name) ?: return false
         val drugId = drugMasterDao.upsertPreservingId(finalDrug)
+        // A window on the XO replaces the stored one; none keeps it.
+        val dosageWindow = DosageWindowParser.fromRaw(zdr.dosageStartDate, zdr.dosageEndDate)
         dispenseTxnDao.updateFromHl7Edit(
             txnId = existing.txnId,
             drugId = drugId,
@@ -701,6 +710,8 @@ class DispenseHl7Repository @Inject constructor(
             frequencyCode = null,
             refillsRemaining = null,
             status = null,
+            dosageStartDate = dosageWindow?.start,
+            dosageEndDate = dosageWindow?.end,
         )
         logger.i("ZDR XO: updated txnId=${existing.txnId} orderId=$orderId qty=$newQty ndc=$ndc")
         return true
@@ -876,6 +887,7 @@ class DispenseHl7Repository @Inject constructor(
 
         // 4. Map order status and apply the edit
         val newStatus = mapHl7OrderStatus(orderStatusRaw)
+        val dosageWindow = DosageWindowParser.fromStandard(message.segment<TQ1Segment>(TQ1Segment.NAME), orc)
 
         dispenseTxnDao.updateFromHl7Edit(
             txnId = existingTxn.txnId,
@@ -886,6 +898,8 @@ class DispenseHl7Repository @Inject constructor(
             frequencyCode = null,
             refillsRemaining = null,
             status = newStatus,
+            dosageStartDate = dosageWindow?.start,
+            dosageEndDate = dosageWindow?.end,
         )
 
         logger.i(

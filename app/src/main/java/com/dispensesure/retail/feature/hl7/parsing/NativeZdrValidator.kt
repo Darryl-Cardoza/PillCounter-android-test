@@ -3,6 +3,7 @@ package com.dispensesure.retail.feature.hl7.parsing
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
 import com.dispensesure.retail.core.room.models.enums.CountStatus
+import com.dispensesure.retail.feature.expiry.domain.DosageWindowParser
 import org.rite.hl7.model.HL7Message
 import org.rite.hl7.model.segment.ZDRSegment
 import kotlin.math.roundToLong
@@ -27,6 +28,8 @@ enum class NativeRejectReason(val code: String) {
     MULTIPLE_DRUGS_ON_DISPENSE("multipleDrugsOnDispense"),
     MISSING_RX_NUMBER("missingRxNumber"),
     INVALID_QUANTITY("invalidQuantity"),
+    INVALID_DOSAGE_DATE("invalidDosageDate"),
+    DOSAGE_END_BEFORE_START("dosageEndBeforeStart"),
 
     // Order action against existing state
     ORDER_NOT_FOUND("orderNotFound"),
@@ -135,6 +138,11 @@ object NativeZdrValidator {
         // F1: a dispense carries exactly one drug (multi-drug stays valid on inventory).
         if (zdr.drugs.size > 1) return NativeRejectReason.MULTIPLE_DRUGS_ON_DISPENSE
         if (zdr.rxNumber.isBlank()) return NativeRejectReason.MISSING_RX_NUMBER
+        validateQuantity(zdr)?.let { return it }
+        return validateDosageDates(zdr)
+    }
+
+    private fun validateQuantity(zdr: ZDRSegment): NativeRejectReason? {
         val action = zdr.orderAction.trim().uppercase()
         val quantity = zdr.quantityToDispense.trim()
         if (quantity.isEmpty()) {
@@ -143,6 +151,16 @@ object NativeZdrValidator {
         val parsed = quantity.toDoubleOrNull()?.takeIf { it.isFinite() }?.roundToLong()
             ?: return NativeRejectReason.INVALID_QUANTITY
         return if (parsed in 1..MAX_QUANTITY) null else NativeRejectReason.INVALID_QUANTITY
+    }
+
+    // ZDR-23/24 (iOS F16/F17): each date, when present, must be a real yyyyMMdd; end not before start.
+    private fun validateDosageDates(zdr: ZDRSegment): NativeRejectReason? {
+        val start = zdr.dosageStartDate.trim()
+        val end = zdr.dosageEndDate.trim()
+        if (start.isNotEmpty() && DosageWindowParser.toLocalDate(start) == null) return NativeRejectReason.INVALID_DOSAGE_DATE
+        if (end.isNotEmpty() && DosageWindowParser.toLocalDate(end) == null) return NativeRejectReason.INVALID_DOSAGE_DATE
+        if (start.isNotEmpty() && end.isNotEmpty() && end < start) return NativeRejectReason.DOSAGE_END_BEFORE_START
+        return null
     }
 
     private fun validateOrderAction(

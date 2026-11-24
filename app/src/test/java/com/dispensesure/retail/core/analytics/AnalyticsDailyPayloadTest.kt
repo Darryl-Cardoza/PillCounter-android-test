@@ -180,6 +180,16 @@ class AnalyticsDailyPayloadTest {
         assertFalse("accuracy_manual_entry must not appear", json.contains("\"manual_entry\""))
     }
 
+    @Test
+    fun `expiry counters upload while expired blocked stays local`() {
+        val record = entity().copy(expiryExpiredShown = 3L, safetyExpiredBlocked = 5L).toRecord(zeroPms())
+        val json = moshi.adapter(AnalyticsDailyRequest::class.java)
+            .toJson(AnalyticsDailyRequest(deviceKey = "dev1", records = listOf(record)))
+
+        assertEquals(3L, record.expiry.expiredShown)
+        assertFalse(json.contains("\"expired_blocked\""))
+    }
+
     /**
      * The server rejects unknown keys ("Extra inputs are not permitted") and requires every known
      * one ("Field required"), so a single added, renamed or dropped key fails the whole batch —

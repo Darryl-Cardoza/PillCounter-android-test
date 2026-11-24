@@ -31,6 +31,10 @@ data class DispenseTxnDetail(
     val requestedNdc: String? = null,
     val workflowStep: String? = null,
     val drugImage: String? = "",
+    // For the expiry check on a mid-count bottle scan.
+    val rxNo: String? = null,
+    val dosageStartDate: String? = null,
+    val dosageEndDate: String? = null,
 )
 
 data class DispenseCountInfo(

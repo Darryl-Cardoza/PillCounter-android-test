@@ -27,6 +27,8 @@ import com.dispensesure.retail.core.room.models.enums.TxnPriority
  * @property sigDirections     SIG / dispensing instructions from the PMS order.
  * @property frequencyCode     Frequency code (e.g. "BID", "QD") — how many times per day.
  * @property refillsRemaining  Refills the patient still has (RXE-14/16 / ZDR refillsAllowed).
+ * @property dosageStartDate   Rx dosage start, `yyyyMMdd` (ZDR, TQ1-7 or ORC-7.4). Null when absent.
+ * @property dosageEndDate     Rx dosage end, `yyyyMMdd`. Set together with the start, or neither.
  * @property isDeleted         Soft-delete flag.
  * @property createdAt    Creation timestamp (epoch millis).
  * @property updatedAt    Last update timestamp (epoch millis).
@@ -126,4 +128,7 @@ data class DispenseTxnEntity(
      */
     val operatorFirstName: String? = null,
     val operatorLastName: String? = null,
+
+    val dosageStartDate: String? = null,
+    val dosageEndDate: String? = null,
 )

@@ -690,6 +690,34 @@ class DispenseHl7RepositoryTest {
     }
 
     @Test
+    fun `standard XO with TQ1 dates replaces the window`() = runTest(testDispatcher) {
+        val repo = createRepo()
+        coEvery { dispenseTxnDao.getActiveByRxNo("RX1") } returns txnEntity()
+        coEvery { drugMasterDao.getDrugByNdc("12345", Region.US) } returns
+            DrugMasterEntity(drugId = 5L, drugName = "Aspirin", ndc = "12345")
+
+        repo.handleOrderEdit(editMessage(extraSegments = listOf("TQ1|1||||||20260301|20260331")))
+
+        coVerify(timeout = 3000) {
+            dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any(), "20260301", "20260331")
+        }
+    }
+
+    @Test
+    fun `standard XO without dates keeps the window`() = runTest(testDispatcher) {
+        val repo = createRepo()
+        coEvery { dispenseTxnDao.getActiveByRxNo("RX1") } returns txnEntity()
+        coEvery { drugMasterDao.getDrugByNdc("12345", Region.US) } returns
+            DrugMasterEntity(drugId = 5L, drugName = "Aspirin", ndc = "12345")
+
+        repo.handleOrderEdit(editMessage())
+
+        coVerify(timeout = 3000) {
+            dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any(), isNull(), isNull())
+        }
+    }
+
+    @Test
     fun `handleOrderEdit status CM maps completed`() = runTest(testDispatcher) {
         val repo = createRepo()
         coEvery { dispenseTxnDao.getActiveByRxNo("RX1") } returns txnEntity()
