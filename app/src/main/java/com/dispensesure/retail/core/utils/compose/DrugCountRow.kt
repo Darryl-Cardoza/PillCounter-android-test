@@ -406,6 +406,7 @@ fun DrugCountRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+
                 }
                 val pillMaxWidth = if (isTablet) 280.dp else 140.dp
 

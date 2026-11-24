@@ -1,5 +1,6 @@
 package com.dispensesure.retail.feature.dispense.presentation.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import com.dispensesure.retail.R
 import com.dispensesure.retail.core.audit.AuditLogger
@@ -13,6 +14,7 @@ import com.dispensesure.retail.core.room.models.dtos.DispenseTxnWithDrug
 import com.dispensesure.retail.core.room.models.enums.CountStatus
 import com.dispensesure.retail.core.room.models.enums.TxnPriority
 import com.dispensesure.retail.core.scanning.domain.model.DispenseBottle
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.tourguide.TourSection
 import com.dispensesure.retail.core.utils.common.ParsedScanData
@@ -66,6 +68,7 @@ class DispenseFlowViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val preferenceHelper: PreferenceHelper = mockk(relaxed = true)
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao = mockk(relaxed = true)
     private val rxLabelResolver: RxLabelResolver = mockk()
     private val containerVerifier: ContainerVerifier = mockk()
     private val dispenseFlowRepository: DispenseFlowRepository = mockk(relaxed = true)
@@ -104,12 +107,13 @@ class DispenseFlowViewModelTest {
             )
         ),
         preferenceHelper = preferenceHelper,
+        dispenseTxnPhiDao = dispenseTxnPhiDao,
         rxLabelResolver = rxLabelResolver,
         containerVerifier = containerVerifier,
         dispenseFlowRepository = dispenseFlowRepository,
         auditLogger = auditLogger,
         dispenseStepResolver = dispenseStepResolver,
-        domainEventBus = io.mockk.mockk(relaxed = true),
+        domainEventBus = mockk(relaxed = true),
     )
 
     private fun drug(
@@ -861,8 +865,8 @@ class DispenseFlowViewModelTest {
 
     @Test
     fun `a container lookup failure shows its message without logging it again`() = runTest {
-        mockkStatic(android.util.Log::class)
-        every { android.util.Log.e(any(), any(), any()) } returns 0
+        mockkStatic(Log::class)
+        every { Log.e(any(), any(), any()) } returns 0
         val viewModel = containerStepViewModel()
         val effects = collectEffects(viewModel)
 
@@ -871,7 +875,7 @@ class DispenseFlowViewModelTest {
         assertEquals(listOf(DispenseFlowEffect.GenericError), effects)
         assertFalse(viewModel.uiState.value.isLoading)
         // DrugResolver logs the failure; the view model must not log it again.
-        verify(exactly = 0) { android.util.Log.e(any(), "NDC barcode processing failed", any()) }
+        verify(exactly = 0) { Log.e(any(), "NDC barcode processing failed", any()) }
     }
 
     @Test

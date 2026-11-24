@@ -697,4 +697,32 @@
     <string name="hazardous_tray_warning_ca">Advertencia: Está utilizando una bandeja citotóxica. Utilice una bandeja no citotóxica.</string>
     <string name="non_hazardous_tray_warning_ca">Esta no es la bandeja citotóxica. Utilice la bandeja citotóxica.</string>
     <string name="clear_tray_color_lists_confirm_ca">¿Está seguro de que desea borrar la clasificación de color de bandeja citotóxica?</string>
+
+    <!-- PHI sheet labels -->
+    <string name="phi_label_rx_number">Número Rx</string>
+    <string name="phi_label_sig_directions">SIG / INSTRUCCIONES</string>
+    <string name="phi_label_frequency">Frecuencia</string>
+    <string name="phi_label_refills">Recargas</string>
+    <string name="phi_label_date_received">Fecha recibida</string>
+    <string name="phi_label_patient">PACIENTE</string>
+    <string name="phi_label_prescriber">PRESCRIPTOR</string>
+    <string name="phi_label_name">Nombre</string>
+    <string name="phi_label_dob">Fecha de nacimiento</string>
+    <string name="phi_label_dea_number">Número DEA</string>
+    <string name="phi_label_clinic">Clínica</string>
+    <!-- PHI frequency code expansions -->
+    <string name="phi_freq_once_daily">Una vez al día</string>
+    <string name="phi_freq_twice_daily">Dos veces al día</string>
+    <string name="phi_freq_three_times_daily">Tres veces al día</string>
+    <string name="phi_freq_four_times_daily">Cuatro veces al día</string>
+    <string name="phi_freq_every_4_hours">Cada 4 horas</string>
+    <string name="phi_freq_every_6_hours">Cada 6 horas</string>
+    <string name="phi_freq_at_bedtime">Al acostarse</string>
+    <string name="phi_freq_every_other_day">Cada dos días</string>
+    <string name="phi_freq_once_weekly">Una vez a la semana</string>
+    <string name="phi_freq_twice_weekly">Dos veces a la semana</string>
+    <string name="phi_freq_three_times_weekly">Tres veces a la semana</string>
+    <string name="phi_freq_once_monthly">Una vez al mes</string>
+    <string name="phi_freq_as_needed">Según sea necesario</string>
+    <string name="phi_freq_immediately">Inmediatamente</string>
 </resources>

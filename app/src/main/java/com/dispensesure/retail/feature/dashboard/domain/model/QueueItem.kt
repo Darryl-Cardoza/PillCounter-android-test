@@ -28,6 +28,8 @@ sealed class QueueItem {
         val isHazardous: Boolean,
         val isHighPriority: Boolean,
         val isControlled: Boolean,
+        val patientFName: String? = null,
+        val patientLName: String? = null,
     ) : QueueItem() {
         override val updatedAt: Long get() = txn.updatedAt
         override val id: Long get() = txn.txnId

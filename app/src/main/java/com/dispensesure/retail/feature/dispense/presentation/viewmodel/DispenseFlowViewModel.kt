@@ -21,6 +21,7 @@ import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.scanning.domain.model.DispenseBottle
 import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.tourguide.TutorialData
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.logger.LogEvent
 import com.dispensesure.retail.core.utils.preference.PreferenceHelper
@@ -75,6 +76,7 @@ import javax.inject.Inject
 class DispenseFlowViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val preferenceHelper: PreferenceHelper,
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao,
     private val rxLabelResolver: RxLabelResolver,
     private val containerVerifier: ContainerVerifier,
     private val dispenseFlowRepository: DispenseFlowRepository,
@@ -244,6 +246,7 @@ class DispenseFlowViewModel @Inject constructor(
         ndcStrength = drug?.strength,
         ndcDosageForm = drug?.dosageForm,
         selectedBucketId = txn.bucketId.orEmpty(),
+        txnCreatedAt = txn.createdAt,
     )
 
     // ─────────────────────────── Rx label ───────────────────────────
@@ -309,6 +312,8 @@ class DispenseFlowViewModel @Inject constructor(
         dispenseFlowRepository.clearGlovesPresent(txnId)
         val ndcAlreadyVerified = existingTxn.isNdcVerified == true
         val targetStage = if (ndcAlreadyVerified) DispenseStage.COUNTING else DispenseStage.PRE_NDC
+        val isPhiOn = preferenceHelper.isPhiEnabled()
+        val phiEntity = if (isPhiOn && !ndcAlreadyVerified) dispenseTxnPhiDao.getByTxnId(txnId) else null
         // Container already scanned: the label only reopens the order. Otherwise the verify sheet is shown.
         if (ndcAlreadyVerified) {
             logResumed(existingTxn, drug, ResumeSource.RX_SCAN)
@@ -328,6 +333,18 @@ class DispenseFlowViewModel @Inject constructor(
                 qty = existingTxn.targetCount?.toString() ?: scannedLabel.qty,
                 // PMS may send no bucket — fall back to the label's.
                 selectedBucketId = existingTxn.bucketId ?: scannedLabel.bucket.orEmpty(),
+                isPhiEnabled = isPhiOn,
+                phiPatientFName = phiEntity?.patientFName,
+                phiPatientLName = phiEntity?.patientLName,
+                phiPatientDob = phiEntity?.patientDob,
+                phiPatientPhone = phiEntity?.patientPhone,
+                phiPrescriberFName = phiEntity?.prescriberFName,
+                phiPrescriberLName = phiEntity?.prescriberLName,
+                phiPrescriberDea = phiEntity?.prescriberDea,
+                phiFacilityName = phiEntity?.facilityName,
+                sigDirections = existingTxn.sigDirections,
+                sigFrequencyCode = existingTxn.frequencyCode,
+                sigRefillsRemaining = existingTxn.refillsRemaining,
             )
         }
     }
@@ -360,6 +377,19 @@ class DispenseFlowViewModel @Inject constructor(
                 ndcDosageForm = drug.dosageForm,
                 drugImage = drug.drugImagePath.orEmpty(),
                 selectedBucketId = draft.bucket.orEmpty(),
+                isPhiEnabled = preferenceHelper.isPhiEnabled(),
+                txnCreatedAt = 0L,
+                phiPatientFName = null,
+                phiPatientLName = null,
+                phiPatientDob = null,
+                phiPatientPhone = null,
+                phiPrescriberFName = null,
+                phiPrescriberLName = null,
+                phiPrescriberDea = null,
+                phiFacilityName = null,
+                sigDirections = null,
+                sigFrequencyCode = null,
+                sigRefillsRemaining = null,
             )
         }
     }

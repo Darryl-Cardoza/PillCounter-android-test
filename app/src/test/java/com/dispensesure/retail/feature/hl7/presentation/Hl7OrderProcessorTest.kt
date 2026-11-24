@@ -12,6 +12,7 @@ import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
 import com.dispensesure.retail.core.room.models.dtos.OrderReleaseResult
@@ -52,6 +53,7 @@ class Hl7OrderProcessorTest {
 
     private val context: Context = mockk(relaxed = true)
     private val dispenseTxnDao: DispenseTxnDao = mockk(relaxed = true)
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao = mockk(relaxed = true)
     private val drugMasterDao: DrugMasterDao = mockk(relaxed = true)
     private val preferenceHelper: PreferenceHelper = mockk(relaxed = true)
     private val drugRepository: DrugRepository = mockk(relaxed = true)
@@ -75,7 +77,7 @@ class Hl7OrderProcessorTest {
         coEvery { dispenseTxnDao.getMostRecentByRxNo(any()) } returns null
 
         processor = Hl7OrderProcessor(
-            context, dispenseTxnDao, preferenceHelper,
+            context, dispenseTxnDao, dispenseTxnPhiDao, preferenceHelper,
             Hl7DrugResolver(
                 context,
                 DrugResolver(drugMasterDao, drugRepository, drugImageDownloader, regionProvider),
@@ -447,7 +449,7 @@ class Hl7OrderProcessorTest {
 
     private fun verifyUpdatedInPlace() {
         coVerify(exactly = 1) {
-            dispenseTxnDao.updateFromHl7Edit(SAVED_TXN_ID, DRUG_ID, 30, TxnPriority.Medium, null, any())
+            dispenseTxnDao.updateFromHl7Edit(SAVED_TXN_ID, DRUG_ID, 30, TxnPriority.Medium, any(), any(), any(), null, any())
         }
         coVerify(exactly = 0) { dispenseTxnDao.upsertPreservingId(any()) }
     }
@@ -457,12 +459,12 @@ class Hl7OrderProcessorTest {
         assertEquals(0L, row.txnId)
         assertEquals(RX, row.rxNo)
         assertEquals(refillNo, row.refillNo)
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     private fun verifyNoTxnWrite() {
         coVerify(exactly = 0) { dispenseTxnDao.upsertPreservingId(any()) }
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     private fun verifyIgnoredAsResend() {

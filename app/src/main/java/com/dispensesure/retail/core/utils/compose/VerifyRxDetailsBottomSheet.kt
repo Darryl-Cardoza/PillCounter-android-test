@@ -87,7 +87,7 @@ import java.io.File
  * dialog windows that wouldn't otherwise honor it.
  */
 @Composable
-fun HideSystemBarsInCurrentWindow() {
+internal fun HideSystemBarsInCurrentWindow() {
     val view = LocalView.current
     androidx.compose.runtime.SideEffect {
         val window: android.view.Window =
@@ -1154,7 +1154,7 @@ private fun DetailsGrid(
 }
 
 @Composable
-private fun DetailTilesRow(
+internal fun DetailTilesRow(
     quantity: String,
     drugImage: String,
     strength: String,

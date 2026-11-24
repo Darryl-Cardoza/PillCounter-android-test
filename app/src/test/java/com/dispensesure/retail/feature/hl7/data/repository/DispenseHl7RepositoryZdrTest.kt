@@ -10,6 +10,7 @@ import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.DispenseCountDao
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
@@ -74,6 +75,7 @@ class DispenseHl7RepositoryZdrTest {
     private lateinit var context: Context
     private lateinit var drugMasterDao: DrugMasterDao
     private lateinit var dispenseTxnDao: DispenseTxnDao
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao = mockk(relaxed = true)
     private lateinit var dispenseCountDao: DispenseCountDao
     private lateinit var preferenceHelper: PreferenceHelper
     private lateinit var hl7MessageSender: Hl7MessageSender
@@ -110,7 +112,7 @@ class DispenseHl7RepositoryZdrTest {
         coEvery { dispenseTxnDao.upsertPreservingId(any()) } returns 200L
         coEvery { dispenseTxnDao.getByRxNoAndFillNo(any(), any()) } returns null
         coEvery { dispenseTxnDao.getByTransactionOrderId(any()) } returns null
-        coEvery { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), null) } returns Unit
+        coEvery { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), null, any()) } returns Unit
         coEvery { dispenseTxnDao.getByRxNoAndMessageControlId(any(), any()) } returns null
         coEvery { dispenseTxnDao.getMostRecentByRxNo(any()) } returns null
         coEvery { dispenseTxnDao.cancelActiveTxnsByRxNo(any()) } returns emptyList()
@@ -132,6 +134,7 @@ class DispenseHl7RepositoryZdrTest {
         drugMasterDao = drugMasterDao,
         locationProvider = mockk(relaxed = true),
         dispenseTxnDao = dispenseTxnDao,
+        dispenseTxnPhiDao = dispenseTxnPhiDao,
         dispenseCountDao = dispenseCountDao,
         preferenceHelper = preferenceHelper,
         hl7MessageSender = hl7MessageSender,
@@ -301,7 +304,7 @@ class DispenseHl7RepositoryZdrTest {
         createRepo().zdrOrder(zdrMsg())
 
         coVerify(exactly = 1) { dispenseTxnDao.upsertPreservingId(any()) }
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -336,7 +339,7 @@ class DispenseHl7RepositoryZdrTest {
         createRepo().zdrOrder(zdrMsg())
 
         coVerify(exactly = 0) { dispenseTxnDao.upsertPreservingId(any()) }
-        coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(55L, any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(55L, any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     // ════════════════════ RF — refill ════════════════════
@@ -443,7 +446,7 @@ class DispenseHl7RepositoryZdrTest {
         val result = createRepo().zdrChangeOrder(zdrMsg(action = "XO"))
 
         assertTrue(result)
-        coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(88L, any(), any(), any(), null, any()) }
+        coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(88L, any(), any(), any(), any(), any(), any(), null, any()) }
     }
 
     @Test
@@ -453,7 +456,7 @@ class DispenseHl7RepositoryZdrTest {
         val result = createRepo().zdrChangeOrder(zdrMsg(action = "XO"))
 
         assertFalse(result)
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -465,7 +468,7 @@ class DispenseHl7RepositoryZdrTest {
         val result = createRepo().zdrChangeOrder(msg)
 
         assertFalse(result)
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     // A blank or malformed drug code is rejected by NativeZdrValidator (INVALID_DRUG_CODE) before
@@ -480,7 +483,7 @@ class DispenseHl7RepositoryZdrTest {
         val existing = DispenseTxnEntity(txnId = 93L, status = CountStatus.PARTIAL, rxNo = "RX-001", refillNo = "1")
         coEvery { dispenseTxnDao.getByTransactionOrderId("ORDER-001") } returns existing
         val qtySlot = slot<Int>()
-        coEvery { dispenseTxnDao.updateFromHl7Edit(any(), any(), capture(qtySlot), any(), null, any()) } returns Unit
+        coEvery { dispenseTxnDao.updateFromHl7Edit(any(), any(), capture(qtySlot), any(), any(), any(), any(), null, any()) } returns Unit
 
         createRepo().zdrChangeOrder(zdrMsg(action = "XO", quantity = "30.7"))
 
@@ -537,7 +540,7 @@ class DispenseHl7RepositoryZdrTest {
         assertEquals(1, stored.size)
         assertEquals("RX-NOID-2", stored.single().transactionOrderId)
         assertEquals("2", stored.single().refillNo)
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -553,7 +556,7 @@ class DispenseHl7RepositoryZdrTest {
         val result = repo.zdrChangeOrder(blankRefMsg("XO", qty = "30"))
 
         assertTrue(result)
-        coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(200L, any(), 30, any(), null, any()) }
+        coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(200L, any(), 30, any(), any(), any(), any(), null, any()) }
     }
 
     @Test
@@ -595,7 +598,7 @@ class DispenseHl7RepositoryZdrTest {
         createRepo().zdrOrder(zdrMsg(action = "RF", fillNumber = "2"))
 
         coVerify(exactly = 0) { dispenseTxnDao.upsertPreservingId(any()) }
-        coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(66L, any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(66L, any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     // ════════════════════ unknown action ════════════════════

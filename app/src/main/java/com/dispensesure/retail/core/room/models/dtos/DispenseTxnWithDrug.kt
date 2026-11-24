@@ -25,8 +25,10 @@ data class DispenseTxnWithDrug(
     val rxNo: String? = null,
     /** Refill (fill) number of the Rx; null when the order has none. */
     val refillNo: String? = null,
-    /** Patient given (first) name — null when PHI is disabled or not captured. */
-    val patientFName: String? = null,
-    /** Patient family (last) name — null when PHI is disabled or not captured. */
-    val patientLName: String? = null,
+    /** SIG / dispensing instructions from the PMS order. */
+    val sigDirections: String? = null,
+    /** Frequency code (e.g. "BID", "QD") — how many times per day. */
+    val frequencyCode: String? = null,
+    /** Refills the patient still has. */
+    val refillsRemaining: Int? = null,
 )

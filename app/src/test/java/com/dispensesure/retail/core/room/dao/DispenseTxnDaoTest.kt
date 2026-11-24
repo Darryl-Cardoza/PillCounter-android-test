@@ -343,6 +343,9 @@ class DispenseTxnDaoTest {
             drugId = 42L,
             targetCount = 30,
             priority = TxnPriority.High,
+            sigDirections = null,
+            frequencyCode = null,
+            refillsRemaining = null,
             status = CountStatus.ON_HOLD
         )
 
@@ -365,6 +368,9 @@ class DispenseTxnDaoTest {
             drugId = 1L,
             targetCount = 10,
             priority = TxnPriority.Low,
+            sigDirections = null,
+            frequencyCode = null,
+            refillsRemaining = null,
             status = null
         )
 

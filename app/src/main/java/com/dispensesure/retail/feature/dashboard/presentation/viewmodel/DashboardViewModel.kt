@@ -15,6 +15,7 @@ import com.dispensesure.retail.core.audit.upload.AuditLogUploader
 import com.dispensesure.retail.core.di.DefaultDispatcher
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
 import com.dispensesure.retail.core.region.RegionProvider
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
 import com.dispensesure.retail.core.room.dao.UserDao
@@ -93,6 +94,7 @@ class DashboardViewModel @Inject constructor(
     private val operatorNameProvider: OperatorNameProvider,
     private val stockBatchDao: StockBatchDao,
     private val dispenseTxnDao: DispenseTxnDao,
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao,
     private val hl7EventHandler: Hl7EventHandler,
     private val hl7ServiceManager: Hl7ServiceManager,
     private val deviceKeyProvider: DeviceKeyProvider,
@@ -296,7 +298,15 @@ class DashboardViewModel @Inject constructor(
             // the Partial Counts resume screen (CountsViewModel) reads, so the
             // queue count now matches the resume screen.
             step = StepState.TARGET_VERIFICATION,
-        ).flowOn(Dispatchers.IO).distinctUntilChanged().map { pendingDispenses -> pendingDispenses.toPendingDispenseItems(regionProvider.current) }
+        ).flowOn(Dispatchers.IO).distinctUntilChanged().map { pendingDispenses ->
+            val items = pendingDispenses.toPendingDispenseItems(regionProvider.current)
+            if (!preferenceHelper.isPhiEnabled()) return@map items
+            items.map { item ->
+                val phi = dispenseTxnPhiDao.getByTxnId(item.txn.txnId)
+                if (phi != null) item.copy(patientFName = phi.patientFName, patientLName = phi.patientLName)
+                else item
+            }
+        }
 
     // Use the summaries query so uniqueNdcCount is populated from the
     // join. getAllInProgress() returns bare StockBatchEntity rows with no

@@ -13,8 +13,10 @@ import com.dispensesure.retail.core.audit.model.TxnSource
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.region.wording
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
+import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
+import com.dispensesure.retail.core.room.models.DispenseTxnPhiEntity
 import com.dispensesure.retail.core.room.models.enums.CountStatus
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.preference.PreferenceHelper
@@ -37,6 +39,7 @@ import javax.inject.Singleton
 class Hl7OrderProcessor @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dispenseTxnDao: DispenseTxnDao,
+    private val dispenseTxnPhiDao: DispenseTxnPhiDao,
     private val preferenceHelper: PreferenceHelper,
     private val hl7DrugResolver: Hl7DrugResolver,
     private val notifier: Hl7Notifier,
@@ -116,11 +119,13 @@ class Hl7OrderProcessor @Inject constructor(
                 drugId = drugId,
                 targetCount = targetCount,
                 priority = order.priority,
+                sigDirections = order.sigDirections,
+                frequencyCode = order.frequencyCode,
+                refillsRemaining = order.refillsRemaining,
                 status = null,
             )
             txnId = existing.txnId
         } else {
-            val phiEnabled = preferenceHelper.isPhiEnabled()
             val txn = DispenseTxnEntity(
                 userLocalId = preferenceHelper.getLocalId(),
                 drugId = drugId,
@@ -135,10 +140,31 @@ class Hl7OrderProcessor @Inject constructor(
                 priority = order.priority,
                 hl7MessageControlId = order.messageControlId.takeIf { it.isNotBlank() },
                 hl7SequenceNumber = message.header?.sequenceNumber?.takeIf { it.isNotBlank() },
-                patientFName = order.patientGivenName?.takeIf { phiEnabled },
-                patientLName = order.patientFamilyName?.takeIf { phiEnabled },
+                sigDirections = order.sigDirections,
+                frequencyCode = order.frequencyCode,
+                refillsRemaining = order.refillsRemaining,
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
+        }
+        if (preferenceHelper.isPhiEnabled()) {
+            val phiHasData = order.patientFamilyName != null || order.patientGivenName != null
+                || order.patientDob != null || order.patientPhone != null
+                || order.prescriberFamilyName != null || order.prescriberGivenName != null
+                || order.prescriberId != null || order.prescriberDea != null || order.facilityName != null
+            if (phiHasData) {
+                dispenseTxnPhiDao.upsert(DispenseTxnPhiEntity(
+                    txnId = txnId,
+                    patientFName = order.patientGivenName,
+                    patientLName = order.patientFamilyName,
+                    patientDob = order.patientDob,
+                    patientPhone = order.patientPhone,
+                    prescriberFName = order.prescriberGivenName,
+                    prescriberLName = order.prescriberFamilyName,
+                    prescriberId = order.prescriberId,
+                    prescriberDea = order.prescriberDea,
+                    facilityName = order.facilityName,
+                ))
+            }
         }
         logTxnCreatedOrUpdated(txnId, order, hl7Ndc, targetCount, updatedExisting = existing != null)
 
@@ -239,11 +265,13 @@ class Hl7OrderProcessor @Inject constructor(
                 drugId = drugId,
                 targetCount = targetCount,
                 priority = order.priority,
+                sigDirections = order.sigDirections,
+                frequencyCode = order.frequencyCode,
+                refillsRemaining = order.refillsRemaining,
                 status = null,
             )
             txnId = existing.txnId
         } else {
-            val phiEnabled = preferenceHelper.isPhiEnabled()
             val txn = DispenseTxnEntity(
                 userLocalId = preferenceHelper.getLocalId(),
                 drugId = drugId,
@@ -258,10 +286,31 @@ class Hl7OrderProcessor @Inject constructor(
                 priority = order.priority,
                 hl7MessageControlId = order.messageControlId.takeIf { it.isNotBlank() },
                 hl7SequenceNumber = message.header?.sequenceNumber?.takeIf { it.isNotBlank() },
-                patientFName = order.patientGivenName?.takeIf { phiEnabled },
-                patientLName = order.patientFamilyName?.takeIf { phiEnabled },
+                sigDirections = order.sigDirections,
+                frequencyCode = order.frequencyCode,
+                refillsRemaining = order.refillsRemaining,
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
+        }
+        if (preferenceHelper.isPhiEnabled()) {
+            val phiHasData = order.patientFamilyName != null || order.patientGivenName != null
+                || order.patientDob != null || order.patientPhone != null
+                || order.prescriberFamilyName != null || order.prescriberGivenName != null
+                || order.prescriberId != null || order.prescriberDea != null || order.facilityName != null
+            if (phiHasData) {
+                dispenseTxnPhiDao.upsert(DispenseTxnPhiEntity(
+                    txnId = txnId,
+                    patientFName = order.patientGivenName,
+                    patientLName = order.patientFamilyName,
+                    patientDob = order.patientDob,
+                    patientPhone = order.patientPhone,
+                    prescriberFName = order.prescriberGivenName,
+                    prescriberLName = order.prescriberFamilyName,
+                    prescriberId = order.prescriberId,
+                    prescriberDea = order.prescriberDea,
+                    facilityName = order.facilityName,
+                ))
+            }
         }
         logTxnCreatedOrUpdated(txnId, order, hl7Ndc, targetCount, updatedExisting = existing != null)
 

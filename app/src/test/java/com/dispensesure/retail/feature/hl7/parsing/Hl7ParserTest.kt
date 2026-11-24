@@ -17,13 +17,16 @@ import org.rite.hl7.parser.HL7Parser
 /**
  * Unit tests for [Hl7Parser].
  *
- * RXE field positions (1-indexed, library reads 1-based):
+ * RXE field positions — NOTE: raw.fieldValue(N) returns HL7 field N-1 because the library
+ * stores the segment name at fields[0]. Typed getters (rxe.numberOfRefills etc.) already
+ * account for this; only direct raw.fieldValue() calls need the +1 offset.
+ *
  *   f2  = give code/name CWE  (giveCode = component(2,1), giveName = component(2,2))
  *   f3  = give amount minimum (giveAmountMinimum = fieldValue(3))
  *   f10 = dispense amount      (dispenseAmount   = fieldValue(10))
  *   f12 = number of refills    (numberOfRefills  = fieldValue(12))
  *   f15 = prescription number  (prescriptionNumber = fieldValue(15))
- *   f16 = pending refills      (pendingRefills   = raw.fieldValue(16))
+ *   f16 = pending refills      (pendingRefills   = raw.fieldValue(17))  ← raw needs +1
  *
  * Format: RXE|f1|f2|f3|f4|f5|f6|f7|f8|f9|f10|f11|f12|f13|f14|f15|f16
  */
@@ -173,4 +176,70 @@ class Hl7ParserTest {
         // RXE-15 blank → falls back to fillerOrderNumber
         assertEquals("FILLER-PN", groups[0].prescriptionNumber)
     }
+
+    @Test
+    fun `pendingRefills reads RXE-16 and not RXE-14`() {
+        // RXE-14 = "SPECIAL INSTRUCTIONS" (free-text), RXE-16 = 2 (pending refills)
+        // Format: RXE|f1|f2|f3|f4|f5|f6|f7|f8|f9|f10|f11|f12|f13|f14|f15|f16
+        val raw = buildString {
+            append("MSH|^~\\&|PMS|FAC|APP|STORE|20240101||RDE^O11|CTRL-RF|P|2.5\r")
+            append("ORC|NW|ORD-RF|RX-RF\r")
+            append("RXE||70000012501^METOPROLOL^NDC||||||||50||5||SPECIAL INSTR|RX-RF|2\r")
+        }
+        val groups = parser.map(parse(raw)).getOrThrow()
+        assertEquals(2, groups[0].pendingRefills)   // RXE-16
+        assertEquals(5, groups[0].numberOfRefills)  // RXE-12
+        assertEquals(3, groups[0].refillNumber)     // 5 - 2
+    }
+
+    @Test
+    fun `pendingRefills is null when RXE-16 blank even if RXE-14 is numeric`() {
+        // Verifies the RXE-14 fallback has been removed
+        val raw = buildString {
+            append("MSH|^~\\&|PMS|FAC|APP|STORE|20240101||RDE^O11|CTRL-RF2|P|2.5\r")
+            append("ORC|NW|ORD-RF2|RX-RF2\r")
+            append("RXE||70000099999^DRUG^NDC||||||||30||3||9|RX-RF2|\r")
+        }
+        val groups = parser.map(parse(raw)).getOrThrow()
+        // RXE-16 blank, RXE-14 = "9" — should NOT be treated as refill count
+        assertNull(groups[0].pendingRefills)
+    }
+
+    @Test
+    fun `ORC-12 prescriber fields are parsed`() {
+        val raw = buildString {
+            append("MSH|^~\\&|PMS|FAC|APP|STORE|20240101||RDE^O11|CTRL-PRES|P|2.5\r")
+            append("ORC|NW|ORD-PRES|RX-PRES|||||||||NPI-ID^Smith^John^A^^^Dr|||||||||CITY CLINIC\r")
+            append("RXE||70000011111^LISINOPRIL 10MG^NDC|||||||||30\r")
+        }
+        val groups = parser.map(parse(raw)).getOrThrow()
+        assertEquals("Smith", groups[0].prescriberFamilyName)
+        assertEquals("John", groups[0].prescriberGivenName)
+        assertEquals("CITY CLINIC", groups[0].facilityName)
+    }
+
+    @Test
+    fun `TQ1 repeat pattern takes priority over RXE-1 component 2 for frequencyCode`() {
+        val raw = buildString {
+            append("MSH|^~\\&|PMS|FAC|APP|STORE|20240101||RDE^O11|CTRL-TQ1|P|2.5\r")
+            append("ORC|NW|ORD-TQ1|RX-TQ1\r")
+            append("RXE|1^BID|70000022222^ATENOLOL^NDC|||||||||30\r")
+            append("TQ1|||QD\r")
+        }
+        val groups = parser.map(parse(raw)).getOrThrow()
+        // TQ1-3 wins over RXE-1 component 2
+        assertEquals("QD", groups[0].frequencyCode)
+    }
+
+    @Test
+    fun `frequencyCode falls back to RXE-1 component 2 when no TQ1`() {
+        val raw = buildString {
+            append("MSH|^~\\&|PMS|FAC|APP|STORE|20240101||RDE^O11|CTRL-FREQ|P|2.5\r")
+            append("ORC|NW|ORD-FREQ|RX-FREQ\r")
+            append("RXE|1^BID|70000033333^METFORMIN^NDC|||||||||60\r")
+        }
+        val groups = parser.map(parse(raw)).getOrThrow()
+        assertEquals("BID", groups[0].frequencyCode)
+    }
+
 }

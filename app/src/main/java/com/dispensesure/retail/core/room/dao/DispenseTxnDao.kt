@@ -163,8 +163,9 @@ interface DispenseTxnDao {
            txn.bucketId,
            txn.rxNo,
            txn.refillNo,
-           txn.patientFName,
-           txn.patientLName,
+           txn.sigDirections,
+           txn.frequencyCode,
+           txn.refillsRemaining,
            txn.priority,
            CASE WHEN txn.isSubstitute = 1 AND subDrug.drugId IS NOT NULL
                 THEN subDrug.drugName ELSE drug.drugName END AS drugName,
@@ -408,12 +409,15 @@ interface DispenseTxnDao {
     @Query(
         """
         UPDATE dispense_txn
-        SET drugId      = :drugId,
-            targetCount = :targetCount,
-            priority    = :priority,
-            status      = CASE WHEN :status IS NULL THEN status ELSE :status END,
-            isSynced    = 0,
-            updatedAt   = :now
+        SET drugId           = :drugId,
+            targetCount      = :targetCount,
+            priority         = :priority,
+            sigDirections    = CASE WHEN :sigDirections    IS NULL THEN sigDirections    ELSE :sigDirections    END,
+            frequencyCode    = CASE WHEN :frequencyCode    IS NULL THEN frequencyCode    ELSE :frequencyCode    END,
+            refillsRemaining = CASE WHEN :refillsRemaining IS NULL THEN refillsRemaining ELSE :refillsRemaining END,
+            status           = CASE WHEN :status           IS NULL THEN status           ELSE :status           END,
+            isSynced         = 0,
+            updatedAt        = :now
         WHERE txnId = :txnId
         """
     )
@@ -422,6 +426,9 @@ interface DispenseTxnDao {
         drugId: Long?,
         targetCount: Int?,
         priority: TxnPriority?,
+        sigDirections: String?,
+        frequencyCode: String?,
+        refillsRemaining: Int?,
         status: CountStatus?,
         now: Long = System.currentTimeMillis()
     )
@@ -873,8 +880,9 @@ interface DispenseTxnDao {
            txn.bucketId,
            txn.rxNo,
            txn.refillNo,
-           txn.patientFName,
-           txn.patientLName,
+           txn.sigDirections,
+           txn.frequencyCode,
+           txn.refillsRemaining,
            CASE WHEN txn.isSubstitute = 1 AND subDrug.drugId IS NOT NULL
                 THEN subDrug.drugName ELSE drug.drugName END AS drugName,
            CASE WHEN txn.isSubstitute = 1 AND subDrug.ndc IS NOT NULL

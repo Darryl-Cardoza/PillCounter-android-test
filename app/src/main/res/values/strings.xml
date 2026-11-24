@@ -721,4 +721,32 @@
     <string name="hazardous_tray_warning_ca">Warning: You are using a cytotoxic tray. Please use a non-cytotoxic tray.</string>
     <string name="non_hazardous_tray_warning_ca">This is not the cytotoxic tray. Please use the cytotoxic tray.</string>
     <string name="clear_tray_color_lists_confirm_ca">Are you sure you want to clear the cytotoxic tray color classification?</string>
+
+    <!-- PHI sheet labels -->
+    <string name="phi_label_rx_number">Rx number</string>
+    <string name="phi_label_sig_directions">SIG / DIRECTIONS</string>
+    <string name="phi_label_frequency">Frequency</string>
+    <string name="phi_label_refills">Refills</string>
+    <string name="phi_label_date_received">Date received</string>
+    <string name="phi_label_patient">PATIENT</string>
+    <string name="phi_label_prescriber">PRESCRIBER</string>
+    <string name="phi_label_name">Name</string>
+    <string name="phi_label_dob">Date of Birth</string>
+    <string name="phi_label_dea_number">DEA number</string>
+    <string name="phi_label_clinic">Clinic</string>
+    <!-- PHI frequency code expansions -->
+    <string name="phi_freq_once_daily">Once daily</string>
+    <string name="phi_freq_twice_daily">Twice daily</string>
+    <string name="phi_freq_three_times_daily">Three times daily</string>
+    <string name="phi_freq_four_times_daily">Four times daily</string>
+    <string name="phi_freq_every_4_hours">Every 4 hours</string>
+    <string name="phi_freq_every_6_hours">Every 6 hours</string>
+    <string name="phi_freq_at_bedtime">At bedtime</string>
+    <string name="phi_freq_every_other_day">Every other day</string>
+    <string name="phi_freq_once_weekly">Once weekly</string>
+    <string name="phi_freq_twice_weekly">Twice weekly</string>
+    <string name="phi_freq_three_times_weekly">Three times weekly</string>
+    <string name="phi_freq_once_monthly">Once monthly</string>
+    <string name="phi_freq_as_needed">As needed</string>
+    <string name="phi_freq_immediately">Immediately</string>
 </resources>
