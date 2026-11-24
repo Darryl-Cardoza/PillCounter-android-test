@@ -49,6 +49,7 @@ class HistoryPdfExporterTest {
         ndc = ndc,
         bottlesJson = null,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = null,
         note = null,
         bucketId = null,

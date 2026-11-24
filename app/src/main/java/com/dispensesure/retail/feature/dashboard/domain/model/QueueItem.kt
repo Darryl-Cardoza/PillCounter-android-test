@@ -13,10 +13,11 @@ import com.dispensesure.retail.core.room.models.dtos.DispenseTxnWithDrug
  * The variants intentionally keep the original DTOs as fields so the UI layer
  * has full access to drug metadata / batch metadata without re-querying.
  *
- * Sorting is performed in the ViewModel via [createdAt].
+ * Sorting is performed in the ViewModel via [updatedAt].
  */
 sealed class QueueItem {
-    abstract val createdAt: Long
+    abstract val updatedAt: Long
+    abstract val id: Long
     abstract val bucketId: String?
 
     /** Whether this row should be tagged "340B" in the UI. */
@@ -30,14 +31,16 @@ sealed class QueueItem {
         val patientFName: String? = null,
         val patientLName: String? = null,
     ) : QueueItem() {
-        override val createdAt: Long get() = txn.createdAt
+        override val updatedAt: Long get() = txn.updatedAt
+        override val id: Long get() = txn.txnId
         override val bucketId: String? get() = txn.bucketId
     }
 
     data class Inventory(
         val batch: BatchSummaryDto,
     ) : QueueItem() {
-        override val createdAt: Long get() = batch.createdAt
+        override val updatedAt: Long get() = batch.updatedAt
+        override val id: Long get() = batch.batchId
         override val bucketId: String? get() = batch.bucketId
 
         /**

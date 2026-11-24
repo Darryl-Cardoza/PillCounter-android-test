@@ -67,6 +67,7 @@ class DispenseTxnDaoTest {
         isSynced: Boolean? = null,
         priority: TxnPriority? = null,
         createdAt: Long = System.currentTimeMillis(),
+        updatedAt: Long = System.currentTimeMillis(),
         isSubstitute: Boolean = false,
         substitutedDrugId: Long? = null,
     ) = DispenseTxnEntity(
@@ -80,6 +81,7 @@ class DispenseTxnDaoTest {
         isSynced = isSynced,
         priority = priority,
         createdAt = createdAt,
+        updatedAt = updatedAt,
         isSubstitute = isSubstitute,
         substitutedDrugId = substitutedDrugId,
     )
@@ -653,6 +655,20 @@ class DispenseTxnDaoTest {
     }
 
     @Test
+    fun `markTxnSynced does not change updatedAt`() = runTest {
+        val id = dispenseTxnDao.insertIgnore(baseTxn(isSynced = false, updatedAt = 5L))
+        dispenseTxnDao.markTxnSynced(id)
+        assertEquals(5L, dispenseTxnDao.getById(id)?.updatedAt)
+    }
+
+    @Test
+    fun `markCompletedAndUnsynced still bumps updatedAt`() = runTest {
+        val id = dispenseTxnDao.insertIgnore(baseTxn(isSynced = true, updatedAt = 5L))
+        dispenseTxnDao.markCompletedAndUnsynced(id, CountStatus.COMPLETED, now = 77L)
+        assertEquals(77L, dispenseTxnDao.getById(id)?.updatedAt)
+    }
+
+    @Test
     fun `markCompletedAndUnsynced sets status and clears sync flag`() = runTest {
         val id = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.PARTIAL, isSynced = true))
         dispenseTxnDao.markCompletedAndUnsynced(id, CountStatus.COMPLETED)
@@ -679,7 +695,7 @@ class DispenseTxnDaoTest {
             DispenseCountEntity(txnId = txnId, pillCount = 5, step = StepState.SCAN.name)
         )
 
-        dispenseTxnDao.observeUnsyncedDispenses(Region.US, step = StepState.SCAN.name).test {
+        dispenseTxnDao.observeUnsyncedDispenses(Region.US, step = StepState.SCAN.name, limit = 100).test {
             val list = awaitItem()
             assertEquals(1, list.size)
             assertEquals(15, list.first().totalPillCount)
@@ -691,7 +707,7 @@ class DispenseTxnDaoTest {
     fun `observeUnsyncedDispenses excludes synced rows`() = runTest {
         dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = true))
 
-        dispenseTxnDao.observeUnsyncedDispenses(Region.US, step = StepState.SCAN.name).test {
+        dispenseTxnDao.observeUnsyncedDispenses(Region.US, step = StepState.SCAN.name, limit = 100).test {
             assertTrue(awaitItem().isEmpty())
         }
     }
@@ -988,19 +1004,19 @@ class DispenseTxnDaoTest {
     }
 
     @Test
-    fun `observePartialDispenses lists oldest first within a priority, HL7 or not`() = runTest {
+    fun `observePartialDispenses lists newest updated first within a priority, HL7 or not`() = runTest {
         val newerHl7 = dispenseTxnDao.insertIgnore(
-            baseTxn(priority = TxnPriority.Medium, isComingFromHL7 = true, createdAt = 200L)
+            baseTxn(priority = TxnPriority.Medium, isComingFromHL7 = true, updatedAt = 200L)
         )
         val olderManual = dispenseTxnDao.insertIgnore(
-            baseTxn(priority = TxnPriority.Medium, isComingFromHL7 = false, createdAt = 100L)
+            baseTxn(priority = TxnPriority.Medium, isComingFromHL7 = false, updatedAt = 100L)
         )
 
         dispenseTxnDao.observePartialDispenses(
             userLocalId = 1L,
             step = StepState.SCAN
         ).test {
-            assertEquals(listOf(olderManual, newerHl7), awaitItem().map { it.txnId })
+            assertEquals(listOf(newerHl7, olderManual), awaitItem().map { it.txnId })
         }
     }
 
@@ -1187,11 +1203,89 @@ class DispenseTxnDaoTest {
             )
         }
 
-        val canadaUnsynced = dispenseTxnDao.observeUnsyncedDispenses(Region.CA, step = StepState.TARGET_VERIFICATION.name).first()
+        val canadaUnsynced = dispenseTxnDao.observeUnsyncedDispenses(Region.CA, step = StepState.TARGET_VERIFICATION.name, limit = 100).first()
         assertEquals(listOf("CA drug"), canadaUnsynced.map { it.drugName })
         assertEquals(1, dispenseTxnDao.getTotalCompletedTransactionCount(Region.US).first())
         // HL7 resends every region's dispenses.
         assertEquals(setOf(usDrugId, caDrugId), dispenseTxnDao.getPendingHl7TxnOnce().map { it.drugId }.toSet())
         assertEquals(setOf(usDrugId, caDrugId), dispenseTxnDao.observePendingHl7Txn().first().map { it.drugId }.toSet())
+    }
+
+    // ───────────────────────── updatedAt ordering (issue #874) ─────────────────────────
+
+    @Test
+    fun `observePartialDispenses keeps priority first then newest updated, and ties break by txnId desc`() = runTest {
+        val lowNewest = dispenseTxnDao.insertIgnore(baseTxn(priority = TxnPriority.Low, updatedAt = 900L))
+        val highOld = dispenseTxnDao.insertIgnore(baseTxn(priority = TxnPriority.High, updatedAt = 100L))
+        val highNew = dispenseTxnDao.insertIgnore(baseTxn(priority = TxnPriority.High, updatedAt = 300L))
+        val tieA = dispenseTxnDao.insertIgnore(baseTxn(priority = TxnPriority.Medium, updatedAt = 50L))
+        val tieB = dispenseTxnDao.insertIgnore(baseTxn(priority = TxnPriority.Medium, updatedAt = 50L))
+
+        dispenseTxnDao.observePartialDispenses(userLocalId = 1L, step = StepState.SCAN).test {
+            val list = awaitItem()
+            assertEquals(listOf(highNew, highOld, tieB, tieA, lowNewest), list.map { it.txnId })
+            assertEquals(300L, list.first().updatedAt)
+        }
+    }
+
+    @Test
+    fun `getPendingHl7TxnOnce and observePendingHl7Txn order oldest updated first with txnId tie-break`() = runTest {
+        val newer = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 200L))
+        val olderA = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 100L))
+        val olderB = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 100L))
+
+        assertEquals(listOf(olderA, olderB, newer), dispenseTxnDao.getPendingHl7TxnOnce().map { it.txnId })
+        dispenseTxnDao.observePendingHl7Txn().test {
+            assertEquals(listOf(olderA, olderB, newer), awaitItem().map { it.txnId })
+        }
+    }
+
+    @Test
+    fun `observeUnsyncedDispenses is newest updated first, honours limit, ties break by txnId desc`() = runTest {
+        val a = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 10L))
+        val b = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 30L))
+        val c = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 30L))
+
+        dispenseTxnDao.observeUnsyncedDispenses(Region.US, step = StepState.SCAN.name, limit = 10).test {
+            assertEquals(listOf(c, b, a), awaitItem().map { it.txnId })
+        }
+        dispenseTxnDao.observeUnsyncedDispenses(Region.US, step = StepState.SCAN.name, limit = 2).test {
+            assertEquals(listOf(c, b), awaitItem().map { it.txnId })
+        }
+    }
+
+    @Test
+    fun `observeUnsyncedDispenses refills from the next row when the top row is synced`() = runTest {
+        val a = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 10L))
+        val b = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 20L))
+        val c = dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, updatedAt = 30L))
+
+        dispenseTxnDao.observeUnsyncedDispenses(Region.US, step = StepState.SCAN.name, limit = 2).test {
+            assertEquals(listOf(c, b), awaitItem().map { it.txnId })
+            dispenseTxnDao.markTxnSynced(c)
+            assertEquals(listOf(b, a), awaitItem().map { it.txnId })
+        }
+    }
+
+    @Test
+    fun `observeUnsyncedDispenseCount counts the same rows as the list and ignores the limit`() = runTest {
+        dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false))
+        dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.FORCE_COMPLETED, isSynced = false))
+        dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = true))
+        dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.PARTIAL, isSynced = false))
+        dispenseTxnDao.insertIgnore(baseTxn(status = CountStatus.COMPLETED, isSynced = false, rxNo = "${TutorialData.RX_PREFIX}1"))
+
+        assertEquals(2, dispenseTxnDao.observeUnsyncedDispenseCount(Region.US).first())
+    }
+
+    @Test
+    fun `updateHl7MessageControlId does not change updatedAt`() = runTest {
+        val id = dispenseTxnDao.insertIgnore(baseTxn(updatedAt = 5L))
+
+        dispenseTxnDao.updateHl7MessageControlId(id, "ctl-1")
+
+        val row = dispenseTxnDao.getById(id)!!
+        assertEquals("ctl-1", row.hl7MessageControlId)
+        assertEquals(5L, row.updatedAt)
     }
 }

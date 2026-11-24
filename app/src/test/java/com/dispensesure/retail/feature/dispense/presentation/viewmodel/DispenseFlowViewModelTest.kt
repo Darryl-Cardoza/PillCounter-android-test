@@ -1080,7 +1080,7 @@ class DispenseFlowViewModelTest {
         val queueItem = QueueItem.Dispense(
             txn = DispenseTxnWithDrug(
                 txnId = 1L, drugName = "D", ndc = "N", drugType = "CII", bucketId = "b",
-                createdAt = 1L, targetCount = 5, bottlesJson = null, totalPillCount = 0,
+                createdAt = 1L, updatedAt = 1L, targetCount = 5, bottlesJson = null, totalPillCount = 0,
                 isComingFromHL7 = false, isNdcVerified = false,
                 priority = TxnPriority.High, isHazardous = true,
             ),

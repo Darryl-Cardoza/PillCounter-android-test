@@ -26,5 +26,6 @@ data class UserSettings(
     @Json(name = "pms_ip") val pmsIP: String? = null,
     @Json(name = "pms_port") val pmsPort: String? = null,
     @Json(name = "barcode_format") val barcodeFormat: String? = null,
+    @Json(name = "is_facelock_enabled") val isFaceLockEnabled: Boolean? = null,
     @Json(name = "is_phi_enabled") val isPhiEnabled: Boolean? = null,
 )

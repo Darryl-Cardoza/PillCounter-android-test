@@ -203,6 +203,7 @@ class DashboardViewModelTest {
         drugType = drugType,
         bucketId = bucketId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = 10,
         bottlesJson = null,
         totalPillCount = 0,
@@ -221,6 +222,7 @@ class DashboardViewModelTest {
     ) = BatchSummaryDto(
         batchId = batchId,
         createdAt = createdAt,
+        updatedAt = createdAt,
         uniqueNdcCount = 3,
         status = status,
         bucketId = bucketId,
@@ -242,6 +244,7 @@ class DashboardViewModelTest {
         ndc = "ndc$txnId",
         bottlesJson = null,
         createdAt = createdAt,
+        updatedAt = createdAt,
         targetCount = 10,
         note = null,
         bucketId = null,
@@ -275,6 +278,7 @@ class DashboardViewModelTest {
         isProfileCompleted: Boolean? = true,
         terminals: List<Terminal>? = null,
         barcodeFormat: String? = null,
+        isFaceLockEnabled: Boolean? = null,
     ) = UserDetail(
         profile = UserProfile(
             fName = "F",
@@ -296,6 +300,7 @@ class DashboardViewModelTest {
             bucket = listOf("b1"),
             terminals = terminals,
             barcodeFormat = barcodeFormat,
+            isFaceLockEnabled = isFaceLockEnabled,
         ),
     )
 
@@ -647,7 +652,7 @@ class DashboardViewModelTest {
 
         val state = vm.uiState.value
         assertEquals(listOf(2L, 1L), state.dispenseQueue.map { it.txn.txnId })
-        assertEquals(listOf(10L, 11L), state.inventoryQueue.map { it.batch.batchId })
+        assertEquals(listOf(11L, 10L), state.inventoryQueue.map { it.batch.batchId })
         assertEquals(1, state.kpiCounts[KpiFilter.DISP_HIGH_PRIORITY])
         assertEquals(2, state.kpiCounts[KpiFilter.DISP_PENDING])
         assertEquals(1, state.kpiCounts[KpiFilter.DISP_CONTROLLED])
@@ -1077,6 +1082,30 @@ class DashboardViewModelTest {
         verify(exactly = 0) { preferenceHelper.saveSelectedTerminalId(any()) }
         verify(exactly = 0) { preferenceHelper.saveSelectedTerminalName(any()) }
         assertTrue(vm.terminalInfoLoaded.value)
+    }
+
+    @Test
+    fun `fetchUserDetail saves face lock flag false from auth me`() = runTest(testDispatcher) {
+        every { preferenceHelper.getAccessToken() } returns "tok"
+        coEvery { userDetailRepository.getUserDetail("tok") } returns
+            Result.success(ApiResponse(200, true, "ok", null, userDetail(isFaceLockEnabled = false)))
+
+        createViewModel()
+        advanceUntilIdle()
+
+        verify { preferenceHelper.setFaceLockEnabled(false) }
+    }
+
+    @Test
+    fun `fetchUserDetail saves face lock flag true when auth me omits it`() = runTest(testDispatcher) {
+        every { preferenceHelper.getAccessToken() } returns "tok"
+        coEvery { userDetailRepository.getUserDetail("tok") } returns
+            Result.success(ApiResponse(200, true, "ok", null, userDetail(isFaceLockEnabled = null)))
+
+        createViewModel()
+        advanceUntilIdle()
+
+        verify { preferenceHelper.setFaceLockEnabled(true) }
     }
 
     @Test

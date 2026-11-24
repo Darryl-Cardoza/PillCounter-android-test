@@ -36,13 +36,17 @@ class SessionLockControllerTest {
 
     private fun controller(
         hasEnabledProfile: Boolean,
-        isLoggedIn: Boolean = false
+        isLoggedIn: Boolean = false,
+        faceLockEnabled: Boolean = true,
+        timeoutMinutes: Int = 60
     ): SessionLockController {
         val preferenceHelper = mockk<PreferenceHelper>(relaxed = true) {
             every { isUserLoggedIn() } returns isLoggedIn
             every { hasEnabledFaceProfile() } returns hasEnabledProfile
             // Far longer than any test runs, so tick() can't lock behind our back.
-            every { getFaceLockTimeoutMinutes() } returns 60
+            every { getFaceLockTimeoutMinutes() } returns timeoutMinutes
+            every { isFaceLockEnabled() } returns faceLockEnabled
+            every { faceLockEnabledKey } returns FACE_LOCK_KEY
         }
         val profiles = if (hasEnabledProfile) {
             listOf(FaceProfileEntity(id = 1L, firstName = "Bruce", lastName = "Wayne", email = null, createdAt = 0L))
@@ -129,6 +133,7 @@ class SessionLockControllerTest {
             every { isUserLoggedIn() } returns true
             every { hasEnabledFaceProfile() } returns true
             every { getFaceLockTimeoutMinutes() } returns 0
+            every { isFaceLockEnabled() } returns true
         }
         val repository = mockk<FaceProfileRepository> {
             every { observeProfiles() } returns flowOf(
@@ -295,6 +300,7 @@ class SessionLockControllerTest {
             every { isUserLoggedIn() } returns true
             every { hasEnabledFaceProfile() } returns true
             every { getFaceLockTimeoutMinutes() } returns 60
+            every { isFaceLockEnabled() } returns true
             every { userLoggedInKey } returns LOGGED_IN_KEY
             every { registerOnChangeListener(capture(listener)) } just Runs
         }
@@ -325,6 +331,7 @@ class SessionLockControllerTest {
             every { isUserLoggedIn() } returns true
             every { hasEnabledFaceProfile() } returns true
             every { getFaceLockTimeoutMinutes() } returns 60
+            every { isFaceLockEnabled() } returns true
             every { userLoggedInKey } returns LOGGED_IN_KEY
             every { registerOnChangeListener(capture(listener)) } just Runs
         }
@@ -357,6 +364,7 @@ class SessionLockControllerTest {
             every { isUserLoggedIn() } returns true
             every { hasEnabledFaceProfile() } returns true
             every { getFaceLockTimeoutMinutes() } returns 60
+            every { isFaceLockEnabled() } returns true
             every { userLoggedInKey } returns LOGGED_IN_KEY
             every { registerOnChangeListener(capture(listener)) } just Runs
         }
@@ -378,7 +386,119 @@ class SessionLockControllerTest {
         assertEquals(7L, controller.operatorProfileId.value)
     }
 
+    // ───────────────────────── is_facelock_enabled ─────────────────────────
+
+    @Test
+    fun `idle tick locks when face lock is enabled`() {
+        val controller = controller(hasEnabledProfile = true, isLoggedIn = true, timeoutMinutes = 0)
+
+        controller.tick()
+
+        assertTrue(controller.isLocked.value)
+    }
+
+    @Test
+    fun `idle tick does not lock when face lock is disabled`() {
+        val controller = controller(
+            hasEnabledProfile = true, isLoggedIn = true, faceLockEnabled = false, timeoutMinutes = 0
+        )
+        controller.unlock()
+
+        controller.tick()
+
+        assertFalse(controller.isLocked.value)
+    }
+
+    @Test
+    fun `menu lock still engages when face lock is disabled`() {
+        val controller = controller(hasEnabledProfile = true, faceLockEnabled = false)
+
+        assertTrue(controller.lockNow())
+
+        assertTrue(controller.isLocked.value)
+    }
+
+    @Test
+    fun `app launch still locks when face lock is disabled`() {
+        val controller = controller(hasEnabledProfile = true, isLoggedIn = true, faceLockEnabled = false)
+        controller.unlock()
+
+        assertTrue(controller.onAppLaunch())
+
+        assertTrue(controller.isLocked.value)
+    }
+
+    @Test
+    fun `post-login lock opens the lock screen when face lock is disabled`() {
+        val controller = controller(hasEnabledProfile = true, faceLockEnabled = false)
+
+        assertTrue(controller.lockNow(startOnScan = true))
+
+        assertTrue(controller.isLocked.value)
+        assertFalse(controller.startOnScan.value)
+        verify { auditLogger.log(ScreenLocked(ScreenLockReason.AFTER_LOGIN)) }
+    }
+
+    @Test
+    fun `isFaceLockEnabled follows the preference when its key changes`() {
+        val listener = slot<SharedPreferences.OnSharedPreferenceChangeListener>()
+        val preferenceHelper = mockk<PreferenceHelper>(relaxed = true) {
+            every { isUserLoggedIn() } returns true
+            every { hasEnabledFaceProfile() } returns true
+            every { getFaceLockTimeoutMinutes() } returns 60
+            every { isFaceLockEnabled() } returns true
+            every { userLoggedInKey } returns LOGGED_IN_KEY
+            every { faceLockEnabledKey } returns FACE_LOCK_KEY
+            every { registerOnChangeListener(capture(listener)) } just Runs
+        }
+        val repository = mockk<FaceProfileRepository> {
+            every { observeProfiles() } returns flowOf(
+                listOf(FaceProfileEntity(id = 1L, firstName = "Bruce", lastName = "Wayne", email = null, createdAt = 0L))
+            )
+        }
+        val controller = SessionLockController(preferenceHelper, repository, auditLogger)
+        assertTrue(controller.isFaceLockEnabled.value)
+
+        every { preferenceHelper.isFaceLockEnabled() } returns false
+        listener.captured.onSharedPreferenceChanged(mockk(), "some_other_pref")
+        assertTrue(controller.isFaceLockEnabled.value)
+
+        listener.captured.onSharedPreferenceChanged(mockk(), FACE_LOCK_KEY)
+        assertFalse(controller.isFaceLockEnabled.value)
+
+        // A flag flip never releases a lock that is already up.
+        controller.lockNow()
+        every { preferenceHelper.isFaceLockEnabled() } returns true
+        listener.captured.onSharedPreferenceChanged(mockk(), FACE_LOCK_KEY)
+        assertTrue(controller.isFaceLockEnabled.value)
+        assertTrue(controller.isLocked.value)
+    }
+
+    @Test
+    fun `clearPreviousOperator forgets who was verified before the last lock`() {
+        val controller = controller(hasEnabledProfile = true)
+        controller.onFaceVerified(5L)
+        controller.lockNow()
+        assertEquals(5L, controller.previousOperatorProfileId)
+
+        controller.clearPreviousOperator()
+
+        assertNull(controller.previousOperatorProfileId)
+    }
+
+    @Test
+    fun `unlock after a skipped verify leaves no verified operator`() {
+        val controller = controller(hasEnabledProfile = true, faceLockEnabled = false)
+        controller.lockNow()
+
+        controller.unlock()
+
+        assertFalse(controller.isLocked.value)
+        assertNull(controller.operatorProfileId.value)
+    }
+
     private companion object {
         const val LOGGED_IN_KEY = "user_logged_in"
+        const val FACE_LOCK_KEY = "key_face_lock_enabled"
     }
 }

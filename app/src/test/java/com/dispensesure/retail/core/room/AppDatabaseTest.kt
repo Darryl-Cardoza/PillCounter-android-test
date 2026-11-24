@@ -35,8 +35,8 @@ class AppDatabaseTest {
     }
 
     @Test
-    fun `database opens at version 12`() {
-        assertEquals(12, sqliteDatabase.version)
+    fun `database opens at version 13`() {
+        assertEquals(13, sqliteDatabase.version)
     }
 
     @Test

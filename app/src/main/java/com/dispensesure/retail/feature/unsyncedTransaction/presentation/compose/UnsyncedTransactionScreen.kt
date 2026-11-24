@@ -64,6 +64,10 @@ fun UnsyncedTransactionScreen(
             UnsyncedTransactionList(
                 dispenseList = uiState.dispenseList,
                 batchList = uiState.batchList,
+                dispenseTotal = uiState.dispenseTotal,
+                batchTotal = uiState.batchTotal,
+                onLoadMoreDispenses = viewModel::loadMoreDispenses,
+                onLoadMoreBatches = viewModel::loadMoreBatches,
             )
         }
     }

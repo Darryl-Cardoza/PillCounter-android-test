@@ -154,7 +154,7 @@ fun DispenseQueuePanel(
                             ndc = item.txn.ndc,
                             drugType = item.txn.drugType,
                             drugName = item.txn.drugName.orEmpty(),
-                            date = item.txn.createdAt.toFormattedDate(LocalRegion.current),
+                            date = item.txn.updatedAt.toFormattedDate(LocalRegion.current),
                             bucketId = item.txn.bucketId,
                             targetCount = item.txn.targetCount ?: 0,
                             strength = item.txn.strength,

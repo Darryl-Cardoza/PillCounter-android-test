@@ -11,6 +11,7 @@ import com.dispensesure.retail.core.audit.model.FaceProfileEnrolled
 import com.dispensesure.retail.core.audit.model.FaceProfileStatusChanged
 import com.dispensesure.retail.core.audit.model.FaceVerified
 import com.dispensesure.retail.core.audit.model.FaceVerifyFailed
+import com.dispensesure.retail.core.audit.model.FaceVerifySkipped
 import com.dispensesure.retail.core.audit.model.roundedMatchScore
 import com.dispensesure.retail.core.faceAuth.data.FaceProfileRepository
 import com.dispensesure.retail.core.faceAuth.logic.AutoCaptureController
@@ -104,6 +105,9 @@ class FaceAuthViewModel @Inject constructor(
 
     /** App-wide session lock state, so flow UI (e.g. the ID-scan sheet) can yield to the overlay. */
     val isSessionLocked: StateFlow<Boolean> = sessionLockController.isLocked
+
+    /** Server's is_facelock_enabled. When false the lock overlay offers Skip Verify. */
+    val isFaceLockEnabled: StateFlow<Boolean> = sessionLockController.isFaceLockEnabled
 
     /** Voiceover setting for the step-title chip — same preference the dispense flow reads. */
     val isVoiceoverEnabled: Boolean
@@ -494,6 +498,19 @@ class FaceAuthViewModel @Inject constructor(
     fun stopAutoVerify() {
         autoVerifyJob?.cancel()
         autoVerifyJob = null
+    }
+
+    /**
+     * Bypasses face verification (only offered when face lock is disabled): audits the skip,
+     * clears the previous operator, then unlocks. No operator is set, so the name falls back
+     * to the logged-in account.
+     */
+    fun skipVerify() {
+        // The button is hidden when face lock is on; this stops any other caller unlocking anyway.
+        if (sessionLockController.isFaceLockEnabled.value) return
+        auditLogger.log(FaceVerifySkipped(previousOperatorProfileId = sessionLockController.previousOperatorProfileId))
+        sessionLockController.clearPreviousOperator()
+        sessionLockController.unlock()
     }
 
     private suspend fun runVerify(bitmap: Bitmap) {

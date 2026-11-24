@@ -45,6 +45,15 @@ class AuditJsonTest {
     }
 
     @Test
+    fun `face verify skipped writes its tag and previous operator, null when none`() {
+        val (tag, data) = AuditJson.tagAndData(FaceVerifySkipped(previousOperatorProfileId = 4L))
+        assertEquals("FACE_VERIFY_SKIPPED", tag)
+        assertEquals(JsonPrimitive(4L), data["previous_operator_id"])
+        assertEquals(JsonNull, AuditJson.tagAndData(FaceVerifySkipped(null)).second["previous_operator_id"])
+        assertEquals(AuditResult.SUCCESS, FaceVerifySkipped(null).result)
+    }
+
+    @Test
     fun `setting events write setting, old and new as top-level fields`() {
         val (_, data) = AuditJson.tagAndData(ServerConfigChanged(ServerSetting.PMS_PORT, "0", "6661"))
         assertEquals(

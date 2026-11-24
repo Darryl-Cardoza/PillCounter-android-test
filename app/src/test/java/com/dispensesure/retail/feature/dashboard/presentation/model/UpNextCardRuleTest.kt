@@ -18,6 +18,7 @@ class UpNextCardRuleTest {
             drugType = "OTC",
             bucketId = null,
             createdAt = 1000L,
+            updatedAt = 1000L,
             targetCount = 30,
             bottlesJson = "img",
             totalPillCount = 10,
@@ -35,6 +36,7 @@ class UpNextCardRuleTest {
         batch = BatchSummaryDto(
             batchId = 5L,
             createdAt = 2000L,
+            updatedAt = 2000L,
             uniqueNdcCount = 3,
             status = "INPROGRESS",
             bucketId = null,

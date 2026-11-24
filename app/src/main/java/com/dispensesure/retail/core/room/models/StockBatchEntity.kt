@@ -20,9 +20,8 @@ import com.dispensesure.retail.core.room.models.enums.BatchStatus
  * @property isDeleted Soft-delete flag. Defaults to false.
  * @property note Optional free-form note or description for the batch.
  * @property bucketId Optional reference to a container/bucket ID associated with this batch.
- * @property createdAt Creation timestamp (epoch millis).
- * @property updatedAt Last update timestamp (epoch millis).
  * @property region Region the batch belongs to.
+ * @property updatedAt Last real change (epoch millis). Not touched by sync bookkeeping.
  */
 @Entity(
     tableName = "stock_batch"
@@ -71,4 +70,6 @@ data class StockBatchEntity(
      * Appended last deliberately: inserting it mid-record would shift every later componentN.
      */
     val orderReferenceFromPMS: String? = null,
+
+    val updatedAt: Long = startDateTime,
 )

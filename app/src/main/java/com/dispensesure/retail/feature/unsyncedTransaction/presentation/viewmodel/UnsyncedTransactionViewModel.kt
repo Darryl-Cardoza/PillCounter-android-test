@@ -18,16 +18,19 @@ import com.dispensesure.retail.feature.hl7.data.repository.StockHl7Repository
 import com.dispensesure.retail.feature.unsyncedTransaction.domain.model.UnsyncedTransactionUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class UnsyncedTransactionViewModel @Inject constructor(
     private val dispenseTxnDao: DispenseTxnDao,
@@ -44,18 +47,26 @@ class UnsyncedTransactionViewModel @Inject constructor(
 
     private val logger = AppLogger.create<UnsyncedTransactionViewModel>()
 
+    // Each list observes its newest PAGE_SIZE rows; scrolling to the end raises the limit.
+    private val dispenseLimit = MutableStateFlow(PAGE_SIZE)
+    private val batchLimit = MutableStateFlow(PAGE_SIZE)
+
     init {
         observeUnsyncedDispense()
         observeUnsyncedBatches()
+        observeTotals()
         syncBatchesWhenConnected()
     }
 
     private fun observeUnsyncedDispense() {
         viewModelScope.launch {
-            dispenseTxnDao.observeUnsyncedDispenses(
-                region = regionProvider.current,
-                step = StepState.TARGET_VERIFICATION.toString()
-            )
+            dispenseLimit.flatMapLatest { limit ->
+                dispenseTxnDao.observeUnsyncedDispenses(
+                    region = regionProvider.current,
+                    step = StepState.TARGET_VERIFICATION.toString(),
+                    limit = limit
+                )
+            }
                 .map { txns -> txns.map { it.toCountItem() } }
                 .catch { e -> logger.e("Failed to observe unsynced dispense transactions", e, event = LogEvent.TRANSACTION_SYNC_FAILED) }
                 .collect { items ->
@@ -66,12 +77,15 @@ class UnsyncedTransactionViewModel @Inject constructor(
 
     private fun observeUnsyncedBatches() {
         viewModelScope.launch {
-            stockBatchDao.observeUnsyncedCompletedBatches(regionProvider.current)
+            batchLimit.flatMapLatest { limit ->
+                stockBatchDao.observeUnsyncedCompletedBatches(regionProvider.current, limit = limit)
+            }
                 .map { dtos ->
                     dtos.map { dto ->
                         BatchSummary(
                             batchId = dto.batchId,
                             createdAt = dto.createdAt,
+                            updatedAt = dto.updatedAt,
                             uniqueNdcCount = dto.uniqueNdcCount,
                             status = BatchStatus.valueOf(dto.status),
                             bucketId = dto.bucketId,
@@ -83,6 +97,32 @@ class UnsyncedTransactionViewModel @Inject constructor(
                 .collect { batches ->
                     _unsyncedTransactionUiState.update { it.copy(batchList = batches) }
                 }
+        }
+    }
+
+    private fun observeTotals() {
+        viewModelScope.launch {
+            dispenseTxnDao.observeUnsyncedDispenseCount(regionProvider.current)
+                .catch { e -> logger.e("Failed to observe unsynced dispense count", e, event = LogEvent.TRANSACTION_SYNC_FAILED) }
+                .collect { total -> _unsyncedTransactionUiState.update { it.copy(dispenseTotal = total) } }
+        }
+        viewModelScope.launch {
+            stockBatchDao.getUnsyncedCompletedBatchCount(regionProvider.current)
+                .catch { e -> logger.e("Failed to observe unsynced batch count", e, event = LogEvent.TRANSACTION_SYNC_FAILED) }
+                .collect { total -> _unsyncedTransactionUiState.update { it.copy(batchTotal = total) } }
+        }
+    }
+
+    // A full list means more rows may exist; a shorter one is already everything.
+    fun loadMoreDispenses() {
+        if (_unsyncedTransactionUiState.value.dispenseList.size >= dispenseLimit.value) {
+            dispenseLimit.update { it + PAGE_SIZE }
+        }
+    }
+
+    fun loadMoreBatches() {
+        if (_unsyncedTransactionUiState.value.batchList.size >= batchLimit.value) {
+            batchLimit.update { it + PAGE_SIZE }
         }
     }
 
@@ -110,7 +150,7 @@ class UnsyncedTransactionViewModel @Inject constructor(
         bucketId = bucketId,
         target = targetCount ?: 0,
         bottlesJson = bottlesJson,
-        date = createdAt.toFormattedDate(regionProvider.current),
+        date = updatedAt.toFormattedDate(regionProvider.current),
         isComingFromHL7 = isComingFromHL7,
         isNdcVerified = isNdcVerified,
         strength = strength,
@@ -119,4 +159,8 @@ class UnsyncedTransactionViewModel @Inject constructor(
         rxNo = rxNo,
         refillNo = refillNo
     )
+
+    companion object {
+        const val PAGE_SIZE = 100
+    }
 }

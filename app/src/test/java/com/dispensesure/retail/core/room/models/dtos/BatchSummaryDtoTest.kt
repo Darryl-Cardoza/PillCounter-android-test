@@ -11,6 +11,7 @@ class BatchSummaryDtoTest {
     private fun sample() = BatchSummaryDto(
         batchId = 1L,
         createdAt = 100L,
+        updatedAt = 100L,
         uniqueNdcCount = 3,
         status = "INPROGRESS",
         bucketId = "bucket",
@@ -52,9 +53,10 @@ class BatchSummaryDtoTest {
         val d = sample()
         assertEquals(1L, d.component1())
         assertEquals(100L, d.component2())
-        assertEquals(3, d.component3())
-        assertEquals("INPROGRESS", d.component4())
-        assertEquals("bucket", d.component5())
-        assertEquals("pms", d.component6())
+        assertEquals(100L, d.component3())
+        assertEquals(3, d.component4())
+        assertEquals("INPROGRESS", d.component5())
+        assertEquals("bucket", d.component6())
+        assertEquals("pms", d.component7())
     }
 }

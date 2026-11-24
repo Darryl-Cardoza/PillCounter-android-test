@@ -31,6 +31,12 @@ data class FaceVerifyFailed(
 }
 
 @Serializable
+@SerialName("FACE_VERIFY_SKIPPED")
+data class FaceVerifySkipped(
+    @SerialName("previous_operator_id") val previousOperatorProfileId: Long?
+) : AuditLogEvent()
+
+@Serializable
 @SerialName("FACE_PROFILE_ENROLLED")
 data class FaceProfileEnrolled(
     @SerialName("face_profile_id") val faceProfileId: Long,

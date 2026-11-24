@@ -64,7 +64,7 @@ class HistoryViewModelTest {
     ) = DispenseTxnSummary(
         txnId = id, status = CountStatus.COMPLETED,
         pillCount = 10, drugName = drugName, ndc = ndc, bottlesJson = null,
-        createdAt = 1000L, targetCount = 10, note = note, bucketId = null, drugType = null
+        createdAt = 1000L, updatedAt = 1000L, targetCount = 10, note = note, bucketId = null, drugType = null
     )
 
     // ─────────────────────────── Flow emission ───────────────────────────
@@ -245,7 +245,7 @@ class HistoryViewModelTest {
     @Test
     fun `batchGroups emits batch summaries returned by repository`() = runTest {
         val batch = BatchSummary(
-            batchId = 42L, createdAt = 1000L, uniqueNdcCount = 5,
+            batchId = 42L, createdAt = 1000L, updatedAt = 1000L, uniqueNdcCount = 5,
             status = BatchStatus.COMPLETED, bucketId = null, requestIdFromPMS = null
         )
         every { repository.getBatchSummaries(any(), any(), any()) } returns flowOf(listOf(batch))
@@ -263,9 +263,9 @@ class HistoryViewModelTest {
     // HIST_VM_016
     @Test
     fun `setSearchQuery filters batchGroups by bucketId`() = runTest {
-        val batch1 = BatchSummary(batchId = 1L, createdAt = 1000L, uniqueNdcCount = 3,
+        val batch1 = BatchSummary(batchId = 1L, createdAt = 1000L, updatedAt = 1000L, uniqueNdcCount = 3,
             status = BatchStatus.INPROGRESS, bucketId = "BUCKET-A", requestIdFromPMS = null)
-        val batch2 = BatchSummary(batchId = 2L, createdAt = 2000L, uniqueNdcCount = 2,
+        val batch2 = BatchSummary(batchId = 2L, createdAt = 2000L, updatedAt = 2000L, uniqueNdcCount = 2,
             status = BatchStatus.COMPLETED, bucketId = "BUCKET-B", requestIdFromPMS = null)
         every { repository.getBatchSummaries(any(), any(), any()) } returns flowOf(listOf(batch1, batch2))
 

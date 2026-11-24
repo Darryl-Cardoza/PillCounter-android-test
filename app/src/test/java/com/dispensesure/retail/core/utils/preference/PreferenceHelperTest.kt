@@ -147,6 +147,24 @@ class PreferenceHelperTest {
     }
 
     @Test
+    fun `isFaceLockEnabled defaults to true`() {
+        assertTrue(helper.isFaceLockEnabled())
+    }
+
+    @Test
+    fun `setFaceLockEnabled false then isFaceLockEnabled returns false`() {
+        helper.setFaceLockEnabled(false)
+        assertFalse(helper.isFaceLockEnabled())
+    }
+
+    @Test
+    fun `clearTokens resets face lock flag so the next user doesn't inherit it`() {
+        helper.setFaceLockEnabled(false)
+        helper.clearTokens()
+        assertTrue(helper.isFaceLockEnabled())
+    }
+
+    @Test
     fun `getRegion is null until a region is saved`() {
         assertNull(helper.getRegion())
     }

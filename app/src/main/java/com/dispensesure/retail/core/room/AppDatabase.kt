@@ -70,7 +70,7 @@ import com.dispensesure.retail.core.room.models.UserEntity
         AnalyticsCountedEntity::class,
         DispenseTxnPhiEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 @TypeConverters(

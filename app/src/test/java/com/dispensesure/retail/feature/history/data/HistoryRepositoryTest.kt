@@ -136,7 +136,7 @@ class HistoryRepositoryTest {
     @Test
     fun `getBatchSummaries maps BatchSummaryDto to BatchSummary with correct field values`() = runTest {
         val dto = BatchSummaryDto(
-            batchId = 10L, createdAt = 5000L, uniqueNdcCount = 3,
+            batchId = 10L, createdAt = 5000L, updatedAt = 5000L, uniqueNdcCount = 3,
             status = "COMPLETED", bucketId = "BCK-01", requestIdFromPMS = "REQ-99"
         )
         every { stockBatchDao.getBatchSummaries(any(), any(), any()) } returns flowOf(listOf(dto))
@@ -159,7 +159,7 @@ class HistoryRepositoryTest {
     @Test
     fun `getBatchSummaries maps INPROGRESS status correctly`() = runTest {
         val dto = BatchSummaryDto(
-            batchId = 1L, createdAt = 1000L, uniqueNdcCount = 1,
+            batchId = 1L, createdAt = 1000L, updatedAt = 1000L, uniqueNdcCount = 1,
             status = "INPROGRESS", bucketId = null, requestIdFromPMS = null
         )
         every { stockBatchDao.getBatchSummaries(any(), any(), any()) } returns flowOf(listOf(dto))
@@ -184,12 +184,12 @@ class HistoryRepositoryTest {
     fun `deleteBatchesForDateRange soft-deletes batches and their transactions when batch IDs exist`() = runTest {
         val batchIds = listOf(100L, 200L)
         coEvery { stockBatchDao.getBatchIdsByDate(any(), any(), any(), any(), any(), any()) } returns batchIds
-        coJustRun { stockBatchDao.softDeleteBatchesByDate(any(), any(), any(), any(), any(), any()) }
+        coJustRun { stockBatchDao.softDeleteBatchesByDate(any(), any(), any(), any(), any(), any(), any()) }
         coJustRun { stockTxnDao.deleteByBatchIds(any()) }
 
         repository.deleteBatchesForDateRange(today, today, null, 1L)
 
-        coVerify { stockBatchDao.softDeleteBatchesByDate(any(), any(), null, any(), any(), any()) }
+        coVerify { stockBatchDao.softDeleteBatchesByDate(any(), any(), null, any(), any(), any(), any()) }
         coVerify { stockTxnDao.deleteByBatchIds(batchIds) }
     }
 
@@ -197,7 +197,7 @@ class HistoryRepositoryTest {
     fun `bulk batch delete reads and deletes inside one transaction`() = runTest {
         coEvery { stockBatchDao.getBatchIdsByDate(any(), any(), any(), any(), any(), any()) } coAnswers { track("getBatchIdsByDate"); listOf(100L) }
         coEvery { stockBatchDao.getSyncStatesByIds(any(), any()) } coAnswers { track("getSyncStatesByIds"); emptyList() }
-        coEvery { stockBatchDao.softDeleteBatchesByDate(any(), any(), any(), any(), any(), any()) } coAnswers { track("softDeleteBatchesByDate") }
+        coEvery { stockBatchDao.softDeleteBatchesByDate(any(), any(), any(), any(), any(), any(), any()) } coAnswers { track("softDeleteBatchesByDate") }
         coEvery { stockTxnDao.deleteByBatchIds(any()) } coAnswers { track("deleteByBatchIds") }
 
         repository.deleteBatchesForDateRange(today, today, null, 1L)
@@ -213,7 +213,7 @@ class HistoryRepositoryTest {
 
         repository.deleteBatchesForDateRange(today, today, null, 1L)
 
-        coVerify(exactly = 0) { stockBatchDao.softDeleteBatchesByDate(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { stockBatchDao.softDeleteBatchesByDate(any(), any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { stockTxnDao.deleteByBatchIds(any()) }
     }
 

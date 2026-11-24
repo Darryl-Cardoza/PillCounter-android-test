@@ -1,5 +1,7 @@
 package com.dispensesure.retail.feature.dashboard.domain.model
 
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -58,5 +60,20 @@ class UserSettingsTest {
         assertEquals(true, s.component1())
         assertEquals("en", s.component2())
         assertEquals("UTC", s.component3())
+    }
+
+    private fun parse(json: String) =
+        Moshi.Builder().add(KotlinJsonAdapterFactory()).build().adapter(UserSettings::class.java).fromJson(json)!!
+
+    @Test
+    fun isFaceLockEnabled_parsesFromIsFacelockEnabled() {
+        assertEquals(false, parse("""{"is_facelock_enabled": false}""").isFaceLockEnabled)
+        assertEquals(true, parse("""{"is_facelock_enabled": true}""").isFaceLockEnabled)
+    }
+
+    @Test
+    fun isFaceLockEnabled_isNullWhenMissing() {
+        assertNull(parse("""{}""").isFaceLockEnabled)
+        assertNull(UserSettings().isFaceLockEnabled)
     }
 }

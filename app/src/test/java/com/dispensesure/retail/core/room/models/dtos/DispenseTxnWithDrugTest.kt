@@ -17,6 +17,7 @@ class DispenseTxnWithDrugTest {
         drugType = "tablet",
         bucketId = "bucket",
         createdAt = 100L,
+        updatedAt = 100L,
         targetCount = 50,
         bottlesJson = "bc.png",
         totalPillCount = 30,
@@ -35,6 +36,7 @@ class DispenseTxnWithDrugTest {
             drugType = null,
             bucketId = null,
             createdAt = 0L,
+            updatedAt = 0L,
             targetCount = null,
             bottlesJson = null,
             totalPillCount = 0,
@@ -96,12 +98,13 @@ class DispenseTxnWithDrugTest {
         assertEquals("tablet", d.component4())
         assertEquals("bucket", d.component5())
         assertEquals(100L, d.component6())
-        assertEquals(50, d.component7())
-        assertEquals("bc.png", d.component8())
-        assertEquals(30, d.component9())
-        assertEquals(true, d.component10())
+        assertEquals(100L, d.component7())
+        assertEquals(50, d.component8())
+        assertEquals("bc.png", d.component9())
+        assertEquals(30, d.component10())
         assertEquals(true, d.component11())
-        assertEquals(TxnPriority.High, d.component12())
-        assertEquals(true, d.component13())
+        assertEquals(true, d.component12())
+        assertEquals(TxnPriority.High, d.component13())
+        assertEquals(true, d.component14())
     }
 }

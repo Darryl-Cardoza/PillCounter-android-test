@@ -111,6 +111,7 @@ class DispenseFlowRepository @Inject constructor(
                 isSubstitute = isSubstitute,
                 substitutedDrugId = substitutedDrugId,
                 bottlesJson = bottlesJson,
+                updatedAt = System.currentTimeMillis(),
             )
         )
         return true
