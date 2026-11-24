@@ -5,6 +5,7 @@ import com.dispensesure.retail.core.utils.logger.LogEvent
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import java.util.TimeZone
 
@@ -66,8 +67,13 @@ object DateUtils {
     fun parseBarcodeDate(dateString: String?): LocalDate? {
         if (dateString.isNullOrBlank()) return null
         return try {
-            val parser = DateTimeFormatter.ofPattern(DateFormats.GS1_YYMMDD)
-            LocalDate.parse(dateString, parser)
+            val parser = DateTimeFormatter.ofPattern(DateFormats.GS1_YYMMDD, Locale.ROOT)
+            // GS1 day 00 means the last day of that month.
+            if (dateString.length == 6 && dateString.endsWith("00")) {
+                LocalDate.parse(dateString.take(4) + "01", parser).with(TemporalAdjusters.lastDayOfMonth())
+            } else {
+                LocalDate.parse(dateString, parser)
+            }
         } catch (e: Exception) {
             // A malformed label is bad input, not an app error.
             logger.w("Error parsing GS1 date to LocalDate: $dateString", e, event = LogEvent.PARSING_ERROR)

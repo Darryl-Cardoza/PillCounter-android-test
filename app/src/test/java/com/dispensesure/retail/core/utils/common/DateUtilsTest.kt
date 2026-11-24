@@ -4,7 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDate
 import java.time.Month
+import java.util.Locale
 
 /**
  * Unit tests for [DateUtils].
@@ -71,6 +73,33 @@ class DateUtilsTest {
     fun `parseBarcodeDate returns null for string with wrong length`() {
         val result = DateUtils.parseBarcodeDate("2412")
         assertNull(result) // yyMMdd requires exactly 6 chars
+    }
+
+    // GS1 day 00 means the last day of that month.
+    @Test
+    fun `day 00 resolves to the last day of that month`() {
+        assertEquals(LocalDate.of(2025, 10, 31), DateUtils.parseBarcodeDate("251000"))
+    }
+
+    @Test
+    fun `day 00 in February of a leap year is the 29th`() {
+        assertEquals(LocalDate.of(2028, 2, 29), DateUtils.parseBarcodeDate("280200"))
+    }
+
+    @Test
+    fun `day 00 with an invalid month is null`() {
+        assertNull(DateUtils.parseBarcodeDate("251300"))
+    }
+
+    @Test
+    fun `parse is unaffected by a Thai device locale`() {
+        val saved = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("th-TH-u-ca-buddhist"))
+            assertEquals(LocalDate.of(2026, 2, 14), DateUtils.parseBarcodeDate("260214"))
+        } finally {
+            Locale.setDefault(saved)
+        }
     }
 
     // -------------------------------------------------------------------------
