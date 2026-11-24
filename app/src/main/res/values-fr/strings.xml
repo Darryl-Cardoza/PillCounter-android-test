@@ -693,8 +693,36 @@
     <string name="setting_group_controlled_drug_ca">DISTRIBUTION DE SUBSTANCES CONTRÔLÉES / CIBLÉES</string>
     <string name="setting_group_hazardous_ca">COMPTAGE DE PILULES CYTOTOXIQUES</string>
     <string name="setting_hazardous_drug_ca">Médicament cytotoxique</string>
-    <string name="tray_classification_message_ca">Le plateau de couleur %s n\'est pas classifié. Le marquer comme plateau cytotoxique ?</string>
+    <string name="tray_classification_message_ca">Le plateau de couleur %s n\’est pas classifié. Le marquer comme plateau cytotoxique ?</string>
     <string name="hazardous_tray_warning_ca">Avertissement : Vous utilisez un plateau cytotoxique. Veuillez utiliser un plateau non cytotoxique.</string>
     <string name="non_hazardous_tray_warning_ca">Ce plateau n’est pas le plateau cytotoxique. Veuillez utiliser le plateau cytotoxique.</string>
     <string name="clear_tray_color_lists_confirm_ca">Êtes-vous sûr de vouloir effacer la classification de couleur de plateau cytotoxique ?</string>
+
+    <!-- PHI sheet labels -->
+    <string name="phi_label_rx_number">Numéro Rx</string>
+    <string name="phi_label_sig_directions">SIG / DIRECTIVES</string>
+    <string name="phi_label_frequency">Fréquence</string>
+    <string name="phi_label_refills">Renouvellements</string>
+    <string name="phi_label_date_received">Date reçue</string>
+    <string name="phi_label_patient">PATIENT</string>
+    <string name="phi_label_prescriber">PRESCRIPTEUR</string>
+    <string name="phi_label_name">Nom</string>
+    <string name="phi_label_dob">Date de naissance</string>
+    <string name="phi_label_dea_number">Numéro DEA</string>
+    <string name="phi_label_clinic">Clinique</string>
+    <!-- PHI frequency code expansions -->
+    <string name="phi_freq_once_daily">Une fois par jour</string>
+    <string name="phi_freq_twice_daily">Deux fois par jour</string>
+    <string name="phi_freq_three_times_daily">Trois fois par jour</string>
+    <string name="phi_freq_four_times_daily">Quatre fois par jour</string>
+    <string name="phi_freq_every_4_hours">Toutes les 4 heures</string>
+    <string name="phi_freq_every_6_hours">Toutes les 6 heures</string>
+    <string name="phi_freq_at_bedtime">Au coucher</string>
+    <string name="phi_freq_every_other_day">Un jour sur deux</string>
+    <string name="phi_freq_once_weekly">Une fois par semaine</string>
+    <string name="phi_freq_twice_weekly">Deux fois par semaine</string>
+    <string name="phi_freq_three_times_weekly">Trois fois par semaine</string>
+    <string name="phi_freq_once_monthly">Une fois par mois</string>
+    <string name="phi_freq_as_needed">Au besoin</string>
+    <string name="phi_freq_immediately">Immédiatement</string>
 </resources>

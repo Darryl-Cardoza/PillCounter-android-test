@@ -119,6 +119,9 @@ class Hl7OrderProcessor @Inject constructor(
                 drugId = drugId,
                 targetCount = targetCount,
                 priority = order.priority,
+                sigDirections = order.sigDirections,
+                frequencyCode = order.frequencyCode,
+                refillsRemaining = order.refillsRemaining,
                 status = null,
             )
             txnId = existing.txnId
@@ -262,6 +265,9 @@ class Hl7OrderProcessor @Inject constructor(
                 drugId = drugId,
                 targetCount = targetCount,
                 priority = order.priority,
+                sigDirections = order.sigDirections,
+                frequencyCode = order.frequencyCode,
+                refillsRemaining = order.refillsRemaining,
                 status = null,
             )
             txnId = existing.txnId

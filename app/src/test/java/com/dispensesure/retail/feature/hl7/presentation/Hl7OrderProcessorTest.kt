@@ -449,7 +449,7 @@ class Hl7OrderProcessorTest {
 
     private fun verifyUpdatedInPlace() {
         coVerify(exactly = 1) {
-            dispenseTxnDao.updateFromHl7Edit(SAVED_TXN_ID, DRUG_ID, 30, TxnPriority.Medium, null, any())
+            dispenseTxnDao.updateFromHl7Edit(SAVED_TXN_ID, DRUG_ID, 30, TxnPriority.Medium, any(), any(), any(), null, any())
         }
         coVerify(exactly = 0) { dispenseTxnDao.upsertPreservingId(any()) }
     }
@@ -459,12 +459,12 @@ class Hl7OrderProcessorTest {
         assertEquals(0L, row.txnId)
         assertEquals(RX, row.rxNo)
         assertEquals(refillNo, row.refillNo)
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     private fun verifyNoTxnWrite() {
         coVerify(exactly = 0) { dispenseTxnDao.upsertPreservingId(any()) }
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     private fun verifyIgnoredAsResend() {

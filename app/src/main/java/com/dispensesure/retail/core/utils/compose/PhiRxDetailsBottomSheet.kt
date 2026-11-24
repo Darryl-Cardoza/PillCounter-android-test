@@ -39,6 +39,7 @@ import com.dispensesure.retail.R
 import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.regionStringResource
+import androidx.compose.ui.res.stringResource
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.ActionButtonPrimary
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.HollowButton
 import com.dispensesure.retail.ui.theme.AppTheme
@@ -65,27 +66,27 @@ private fun formatEpochDate(millis: Long, isCanada: Boolean): String {
 }
 
 /**
- * Maps standard HL7 frequency codes to human-readable display strings.
- * Unknown codes are returned as-is so nothing is lost.
+ * Maps standard HL7 frequency codes to a string resource ID.
+ * Returns null for unknown codes so the caller can fall back to the raw code.
  */
-private fun expandFrequencyCode(code: String?): String {
-    if (code.isNullOrBlank()) return "-"
+private fun frequencyCodeResId(code: String?): Int? {
+    if (code.isNullOrBlank()) return null
     return when (code.uppercase().trim()) {
-        "QD", "QAD", "DAILY", "1X/DAY", "ONCE DAILY" -> "Once daily"
-        "BID", "Q12H", "2X/DAY", "TWICE DAILY"       -> "Twice daily"
-        "TID", "Q8H", "3X/DAY", "THREE TIMES DAILY"   -> "Three times daily"
-        "QID", "Q6H", "4X/DAY", "FOUR TIMES DAILY"    -> "Four times daily"
-        "Q4H", "6X/DAY"                               -> "Every 4 hours"
-        "Q6H"                                         -> "Every 6 hours"
-        "QHS", "QN", "NIGHTLY"                        -> "At bedtime"
-        "Q48H", "QOD", "EOD", "EVERY OTHER DAY"       -> "Every other day"
-        "QW", "WEEKLY", "1X/WEEK"                     -> "Once weekly"
-        "BIW", "2X/WEEK"                              -> "Twice weekly"
-        "TIW", "3X/WEEK"                              -> "Three times weekly"
-        "QM", "MONTHLY", "1X/MONTH"                   -> "Once monthly"
-        "PRN", "AS NEEDED"                            -> "As needed"
-        "STAT", "NOW"                                 -> "Immediately"
-        else -> code  // unknown — show as-is
+        "QD", "QAD", "DAILY", "1X/DAY", "ONCE DAILY"  -> R.string.phi_freq_once_daily
+        "BID", "Q12H", "2X/DAY", "TWICE DAILY"         -> R.string.phi_freq_twice_daily
+        "TID", "Q8H", "3X/DAY", "THREE TIMES DAILY"    -> R.string.phi_freq_three_times_daily
+        "QID", "4X/DAY", "FOUR TIMES DAILY"             -> R.string.phi_freq_four_times_daily
+        "Q6H"                                           -> R.string.phi_freq_every_6_hours
+        "Q4H", "6X/DAY"                                -> R.string.phi_freq_every_4_hours
+        "QHS", "QN", "NIGHTLY"                         -> R.string.phi_freq_at_bedtime
+        "Q48H", "QOD", "EOD", "EVERY OTHER DAY"        -> R.string.phi_freq_every_other_day
+        "QW", "WEEKLY", "1X/WEEK"                      -> R.string.phi_freq_once_weekly
+        "BIW", "2X/WEEK"                               -> R.string.phi_freq_twice_weekly
+        "TIW", "3X/WEEK"                               -> R.string.phi_freq_three_times_weekly
+        "QM", "MONTHLY", "1X/MONTH"                    -> R.string.phi_freq_once_monthly
+        "PRN", "AS NEEDED"                             -> R.string.phi_freq_as_needed
+        "STAT", "NOW"                                  -> R.string.phi_freq_immediately
+        else -> null
     }
 }
 
@@ -128,7 +129,6 @@ fun PhiRxDetailsInlinePanel(
     prescriberFName: String? = null,
     prescriberLName: String? = null,
     prescriberDea: String? = null,
-    prescriberLicenceNo: String? = null,
     facilityName: String? = null,
     onCancel: () -> Unit,
     onProceed: () -> Unit,
@@ -151,7 +151,7 @@ fun PhiRxDetailsInlinePanel(
                 patientLName = patientLName, patientDob = patientDob,
                 patientPhone = patientPhone, prescriberFName = prescriberFName,
                 prescriberLName = prescriberLName, prescriberDea = prescriberDea,
-                prescriberLicenceNo = prescriberLicenceNo, facilityName = facilityName,
+                facilityName = facilityName,
             ),
             isLandscape = true,
             isTablet = isTablet,
@@ -189,7 +189,6 @@ fun PhiRxDetailsSheet(
     prescriberFName: String? = null,
     prescriberLName: String? = null,
     prescriberDea: String? = null,
-    prescriberLicenceNo: String? = null,
     facilityName: String? = null,
     onCancel: () -> Unit,
     onProceed: () -> Unit,
@@ -205,7 +204,7 @@ fun PhiRxDetailsSheet(
         patientLName = patientLName, patientDob = patientDob,
         patientPhone = patientPhone, prescriberFName = prescriberFName,
         prescriberLName = prescriberLName, prescriberDea = prescriberDea,
-        prescriberLicenceNo = prescriberLicenceNo, facilityName = facilityName,
+        facilityName = facilityName,
     )
     if (isTablet) {
         PhiTabletBottomSheet(data, onCancel, onProceed, dismissible)
@@ -233,7 +232,6 @@ private data class PhiSheetData(
     val prescriberFName: String?,
     val prescriberLName: String?,
     val prescriberDea: String?,
-    val prescriberLicenceNo: String?,
     val facilityName: String?,
 )
 
@@ -322,7 +320,7 @@ private fun PhiSheetBody(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            PhiInfoItem(label = "Rx number", value = orDash(data.rxNumber), modifier = Modifier.weight(1f))
+            PhiInfoItem(label = stringResource(R.string.phi_label_rx_number), value = orDash(data.rxNumber), modifier = Modifier.weight(1f))
             PhiInfoItem(
                 label = regionStringResource(R.string.ndc_number),
                 value = orDash(data.ndcNumber),
@@ -388,7 +386,7 @@ private fun PhiSheetBody(
             val btnMod = if (isTablet) Modifier.weight(1f) else Modifier.width(130.dp)
             Box(modifier = btnMod) {
                 HollowButton(
-                    text = "CANCEL",
+                    text = stringResource(R.string.cancel),
                     onClick = onCancel,
                     color = MaterialTheme.colorScheme.primary,
                     fixedWidth = false,
@@ -397,7 +395,7 @@ private fun PhiSheetBody(
             }
             Box(modifier = btnMod) {
                 ActionButtonPrimary(
-                    text = "PROCEED",
+                    text = stringResource(R.string.proceed),
                     onClick = onProceed,
                     color = MaterialTheme.colorScheme.primary,
                     fixedWidth = false,
@@ -426,7 +424,7 @@ private fun SigBox(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = "SIG / DIRECTIONS",
+            text = stringResource(R.string.phi_label_sig_directions),
             color = AppTheme.extendedColors.textColor,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
@@ -440,23 +438,25 @@ private fun SigBox(
                 lineHeight = 18.sp,
             )
         }
-        // Metadata row: frequency · refills · date written — always rendered
+        // Metadata row: frequency · refills · date received — always rendered
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            val freqResId = frequencyCodeResId(frequencyCode)
+            val freqDisplay = if (freqResId != null) stringResource(freqResId) else (frequencyCode ?: "-")
             PhiInfoItem(
-                label = "Frequency",
-                value = expandFrequencyCode(frequencyCode),
+                label = stringResource(R.string.phi_label_frequency),
+                value = freqDisplay,
                 modifier = Modifier.weight(1f),
             )
             PhiInfoItem(
-                label = "Refills",
+                label = stringResource(R.string.phi_label_refills),
                 value = refillsRemaining?.toString() ?: "-",
                 modifier = Modifier.weight(1f),
             )
             PhiInfoItem(
-                label = "Date written",
+                label = stringResource(R.string.phi_label_date_received),
                 value = formatEpochDate(txnCreatedAt, isCanada),
                 modifier = Modifier.weight(1f),
             )
@@ -468,23 +468,23 @@ private fun SigBox(
 private fun PatientColumn(data: PhiSheetData, modifier: Modifier = Modifier) {
     val isCanada = LocalRegion.current == Region.CA
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PhiSectionHeader(label = "PATIENT")
-        PhiInfoItem(label = "Name", value = formatName(data.patientFName, data.patientLName))
-        PhiInfoItem(label = "Date of Birth", value = formatDobValue(data.patientDob, isCanada))
-        PhiInfoItem(label = "Phone", value = orDash(data.patientPhone))
+        PhiSectionHeader(label = stringResource(R.string.phi_label_patient))
+        PhiInfoItem(label = stringResource(R.string.phi_label_name), value = formatName(data.patientFName, data.patientLName))
+        PhiInfoItem(label = stringResource(R.string.phi_label_dob), value = formatDobValue(data.patientDob, isCanada))
+        PhiInfoItem(label = stringResource(R.string.phone_number), value = orDash(data.patientPhone))
     }
 }
 
 @Composable
 private fun PrescriberColumn(data: PhiSheetData, modifier: Modifier = Modifier) {
     val isCanada = LocalRegion.current == Region.CA
-    val licenceLabel = if (isCanada) "Licence number" else "DEA number"
-    val licenceValue = if (isCanada) orDash(data.prescriberLicenceNo) else orDash(data.prescriberDea)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PhiSectionHeader(label = "PRESCRIBER")
-        PhiInfoItem(label = "Name", value = formatName(data.prescriberFName, data.prescriberLName))
-        PhiInfoItem(label = licenceLabel, value = licenceValue)
-        PhiInfoItem(label = "Clinic", value = orDash(data.facilityName))
+        PhiSectionHeader(label = stringResource(R.string.phi_label_prescriber))
+        PhiInfoItem(label = stringResource(R.string.phi_label_name), value = formatName(data.prescriberFName, data.prescriberLName))
+        if (!isCanada) {
+            PhiInfoItem(label = stringResource(R.string.phi_label_dea_number), value = orDash(data.prescriberDea))
+        }
+        PhiInfoItem(label = stringResource(R.string.phi_label_clinic), value = orDash(data.facilityName))
     }
 }
 

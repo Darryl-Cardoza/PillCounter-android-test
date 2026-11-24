@@ -110,12 +110,9 @@ class Hl7Parser @Inject constructor() {
         val priority = mapPriority(priorityCode)
 
         val numberOfRefills = rxe?.numberOfRefills?.trim()?.toIntOrNull()
-        // Pending refills remaining: some PMS send at RXE-14, others at RXE-16.
-        // Try 16 first (HL7 2.3.1 spec), fall back to 14 if 16 is blank.
-        val pendingRefills = rxe?.raw?.let {
-            it.fieldValue(16)?.trim()?.toIntOrNull()
-                ?: it.fieldValue(14)?.trim()?.toIntOrNull()
-        }
+        // RXE-16 = number of refills remaining (HL7 2.3.1 / 2.5 spec).
+        // RXE-14 is pharmacist dispensing instructions (free-text) — never a refill count.
+        val pendingRefills = rxe?.raw?.fieldValue(16)?.trim()?.toIntOrNull()
 
         val refillNumber = when {
             numberOfRefills != null && pendingRefills != null -> numberOfRefills - pendingRefills

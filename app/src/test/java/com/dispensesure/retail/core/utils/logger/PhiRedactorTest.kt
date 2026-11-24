@@ -43,4 +43,51 @@ class PhiRedactorTest {
         val result = PhiRedactor.redact("Scan timed out after 2 attempts")
         assertEquals("Scan timed out after 2 attempts", result)
     }
+
+    @Test
+    fun `redacts patientFName key=value pair`() {
+        val result = PhiRedactor.redact("Saving phi: patientFName=Jane patientLName=Doe")
+        assertFalse(result.contains("Jane"))
+        assertFalse(result.contains("Doe"))
+    }
+
+    @Test
+    fun `redacts prescriberId key=value pair`() {
+        val result = PhiRedactor.redact("phi write: prescriberId=NPI1234567")
+        assertFalse(result.contains("NPI1234567"))
+    }
+
+    @Test
+    fun `redacts prescriberDea key=value pair`() {
+        val result = PhiRedactor.redact("debug: prescriberDea=AB1234567")
+        assertFalse(result.contains("AB1234567"))
+    }
+
+    @Test
+    fun `does not redact prescriberLicenceNo — field no longer exists`() {
+        // prescriberLicenceNo was removed from the entity; the redactor should NOT list it,
+        // but it also should not crash if the text happens to contain it.
+        val result = PhiRedactor.redact("prescriberLicenceNo=12345")
+        // This key is no longer in PHI_FIELDS — the value passes through unreacted.
+        // Test that the redactor does not throw and that well-known PHI keys still work.
+        assertEquals("prescriberLicenceNo=12345", result)
+    }
+
+    @Test
+    fun `redacts a US DEA number`() {
+        val result = PhiRedactor.redact("Prescriber DEA: AB1234567")
+        assertEquals("Prescriber DEA: ***REDACTED-DEA***", result)
+    }
+
+    @Test
+    fun `redacts a date of birth`() {
+        val result = PhiRedactor.redact("DOB on file: 1985-04-23")
+        assertFalse(result.contains("1985-04-23"))
+    }
+
+    @Test
+    fun `redacts facilityName key=value pair`() {
+        val result = PhiRedactor.redact("phi: facilityName=CityClinic")
+        assertFalse(result.contains("CityClinic"))
+    }
 }

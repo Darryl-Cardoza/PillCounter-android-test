@@ -344,7 +344,6 @@ class DispenseFlowViewModel @Inject constructor(
                 phiFacilityName = phiEntity?.facilityName,
                 sigDirections = existingTxn.sigDirections,
                 sigFrequencyCode = existingTxn.frequencyCode,
-                sigDoseQty = null,
                 sigRefillsRemaining = existingTxn.refillsRemaining,
             )
         }
@@ -379,6 +378,7 @@ class DispenseFlowViewModel @Inject constructor(
                 drugImage = drug.drugImagePath.orEmpty(),
                 selectedBucketId = draft.bucket.orEmpty(),
                 isPhiEnabled = preferenceHelper.isPhiEnabled(),
+                txnCreatedAt = 0L,
                 phiPatientFName = null,
                 phiPatientLName = null,
                 phiPatientDob = null,
@@ -389,7 +389,6 @@ class DispenseFlowViewModel @Inject constructor(
                 phiFacilityName = null,
                 sigDirections = null,
                 sigFrequencyCode = null,
-                sigDoseQty = null,
                 sigRefillsRemaining = null,
             )
         }

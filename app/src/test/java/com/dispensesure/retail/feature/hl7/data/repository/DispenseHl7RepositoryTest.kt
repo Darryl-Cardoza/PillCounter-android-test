@@ -369,7 +369,7 @@ class DispenseHl7RepositoryTest {
         val msg = dispenseMessage(orderControl = "XO", placerOrderId = "RX1", orderStatus = "IP")
         repo.handleOrderEdit(msg)
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     // ─────────────────────────────── sendDispense ───────────────────────────────
@@ -551,7 +551,7 @@ class DispenseHl7RepositoryTest {
             editMessage(extraSegments = listOf(zprSegment("Low"))),
         )
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         verify(timeout = 3000) { notifier.show(any(), any(), 1L) }
     }
 
@@ -567,7 +567,7 @@ class DispenseHl7RepositoryTest {
         repo.handleOrderEdit(editMessage())
 
         coVerify(timeout = 3000) { dispenseTxnDao.restoreDeletedTxn(8L, any()) }
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         verify(timeout = 3000) { notifier.show(any(), any(), 8L) }
     }
 
@@ -580,7 +580,7 @@ class DispenseHl7RepositoryTest {
         repo.handleOrderEdit(editMessage())
 
         verify(timeout = 3000) { notifier.show(any(), any()) }
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -593,7 +593,7 @@ class DispenseHl7RepositoryTest {
 
         repo.handleOrderEdit(editMessage())
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), eq(9L), any(), any(), any(), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), eq(9L), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -607,7 +607,7 @@ class DispenseHl7RepositoryTest {
         repo.handleOrderEdit(editMessage())
 
         verify(timeout = 3000) { notifier.show(any(), any()) }
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -621,7 +621,7 @@ class DispenseHl7RepositoryTest {
         repo.handleOrderEdit(editMessage())
 
         verify(timeout = 3000) { notifier.show(any(), any()) }
-        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -641,7 +641,7 @@ class DispenseHl7RepositoryTest {
 
         repo.handleOrderEdit(editMessage())
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), eq(9L), any(), any(), any(), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), eq(9L), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -655,7 +655,7 @@ class DispenseHl7RepositoryTest {
 
         repo.handleOrderEdit(editMessage())
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { auditLogger.log(match { it is OrderEdited }) }
     }
 
@@ -684,7 +684,7 @@ class DispenseHl7RepositoryTest {
 
         repo.handleOrderEdit(editMessage(orderStatus = "CA"))
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         coVerify(timeout = 3000) { dispenseTxnDao.cancelActiveTxnsByRxNo("RX1") }
         // notifier.show NOT called on CA path (returns before notify)
     }
@@ -699,7 +699,7 @@ class DispenseHl7RepositoryTest {
 
         repo.handleOrderEdit(editMessage(orderStatus = "CM"))
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), eq(CountStatus.COMPLETED), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), eq(CountStatus.COMPLETED), any()) }
     }
 
     @Test
@@ -712,7 +712,7 @@ class DispenseHl7RepositoryTest {
 
         repo.handleOrderEdit(editMessage(orderStatus = "HD"))
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), eq(CountStatus.ON_HOLD), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), eq(CountStatus.ON_HOLD), any()) }
     }
 
     @Test
@@ -740,7 +740,7 @@ class DispenseHl7RepositoryTest {
 
         repo.handleOrderEdit(editMessage(orderStatus = "ZZ"))
 
-        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), isNull(), any()) }
+        coVerify(timeout = 3000) { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), isNull(), any()) }
         verify(timeout = 3000) { notifier.show(any(), any(), 1L) }
     }
 

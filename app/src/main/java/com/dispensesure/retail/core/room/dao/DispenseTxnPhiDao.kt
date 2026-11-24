@@ -14,7 +14,4 @@ interface DispenseTxnPhiDao {
 
     @Query("SELECT * FROM dispense_txn_phi WHERE txnId = :txnId")
     suspend fun getByTxnId(txnId: Long): DispenseTxnPhiEntity?
-
-    @Query("DELETE FROM dispense_txn_phi WHERE txnId = :txnId")
-    suspend fun deleteByTxnId(txnId: Long)
 }

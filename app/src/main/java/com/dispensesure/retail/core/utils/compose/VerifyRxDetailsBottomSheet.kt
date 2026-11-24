@@ -280,7 +280,7 @@ fun VerifyRxDetailsSheet(
  * For Popup the LocalView shares the Activity window, so this becomes a no-op there.
  */
 @Composable
-internal fun HideSystemNavBar() {
+private fun HideSystemNavBar() {
     val view = LocalView.current
     DisposableEffect(Unit) {
         // Find the Window that owns *this* view (the sheet/dialog/popup window).

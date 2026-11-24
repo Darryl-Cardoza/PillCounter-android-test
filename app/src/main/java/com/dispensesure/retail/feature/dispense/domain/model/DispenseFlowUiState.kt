@@ -86,12 +86,10 @@ data class DispenseFlowUiState(
     val phiPrescriberFName: String? = null,
     val phiPrescriberLName: String? = null,
     val phiPrescriberDea: String? = null,    // US
-    val phiPrescriberLicenceNo: String? = null, // CA
     val phiFacilityName: String? = null,
     // Non-PHI SIG fields (always shown when present, regardless of PHI flag)
     val sigDirections: String? = null,
     val sigFrequencyCode: String? = null,
-    val sigDoseQty: String? = null,
     val sigRefillsRemaining: Int? = null,
     // Creation timestamp (epoch millis) — used to show "Date written" on PHI sheet.
     // 0L for fresh standalone scans before the txn is created.

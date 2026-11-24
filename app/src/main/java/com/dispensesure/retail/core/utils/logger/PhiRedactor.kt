@@ -24,7 +24,7 @@ object PhiRedactor {
     private val PHI_FIELDS = Regex(
         """(?:patientFName|patientLName|patientDob|patientPhone|""" +
         """prescriberFName|prescriberLName|prescriberId|prescriberDea|""" +
-        """prescriberLicenceNo|licenceAuthority|facilityName)\s*=\s*\S+""",
+        """facilityName)\s*=\s*\S+""",
         RegexOption.IGNORE_CASE
     )
 

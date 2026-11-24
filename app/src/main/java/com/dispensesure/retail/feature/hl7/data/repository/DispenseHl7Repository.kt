@@ -606,6 +606,11 @@ class DispenseHl7Repository @Inject constructor(
                 drugId = drugId,
                 targetCount = targetCount,
                 priority = priority,
+                sigDirections = zdr.dispensingInstructions.trim().takeIf { it.isNotEmpty() },
+                frequencyCode = zdr.repeatPattern.trim().takeIf { it.isNotEmpty() },
+                refillsRemaining = zdr.refillsAllowed.trim().toIntOrNull()?.let { allowed ->
+                    maxOf(0, allowed - (fillNo.toIntOrNull() ?: 0))
+                },
                 status = null,
             )
             txnId = existing.txnId
@@ -627,7 +632,9 @@ class DispenseHl7Repository @Inject constructor(
                 hl7SequenceNumber = sequenceNumber,
                 sigDirections = zdr.dispensingInstructions.trim().takeIf { it.isNotEmpty() },
                 frequencyCode = zdr.repeatPattern.trim().takeIf { it.isNotEmpty() },
-                refillsRemaining = zdr.refillsAllowed.trim().toIntOrNull(),
+                refillsRemaining = zdr.refillsAllowed.trim().toIntOrNull()?.let { allowed ->
+                    maxOf(0, allowed - (fillNo.toIntOrNull() ?: 0))
+                },
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
             logger.i("ZDR $label: created txnId=$txnId hl7MessageControlId=$messageControlId orderKey=$resolvedKey ndc=$ndc")
@@ -690,6 +697,9 @@ class DispenseHl7Repository @Inject constructor(
             drugId = drugId,
             targetCount = newQty,
             priority = Hl7Parser.mapPriority(zdr.priority),
+            sigDirections = null,
+            frequencyCode = null,
+            refillsRemaining = null,
             status = null,
         )
         logger.i("ZDR XO: updated txnId=${existing.txnId} orderId=$orderId qty=$newQty ndc=$ndc")
@@ -872,7 +882,10 @@ class DispenseHl7Repository @Inject constructor(
             drugId = newDrugId,
             targetCount = newTargetCount,
             priority = null,
-            status = newStatus
+            sigDirections = null,
+            frequencyCode = null,
+            refillsRemaining = null,
+            status = newStatus,
         )
 
         logger.i(

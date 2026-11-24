@@ -76,7 +76,6 @@ fun BoxScope.RxScanStage(
             prescriberFName = flowState.phiPrescriberFName,
             prescriberLName = flowState.phiPrescriberLName,
             prescriberDea = flowState.phiPrescriberDea,
-            prescriberLicenceNo = flowState.phiPrescriberLicenceNo,
             facilityName = flowState.phiFacilityName,
             onCancel = { onFlowAction(DispenseFlowAction.RxCancelled) },
             onProceed = { onFlowAction(DispenseFlowAction.RxProceedTapped) },
@@ -108,6 +107,9 @@ fun BoxScope.RxScanStage(
                 .offset { IntOffset(panelDragPx.roundToInt(), 0) }
                 .background(Color.Transparent)
                 .pointerInput(Unit) {
+                    // The panel tracks the finger; releasing past the
+                    // threshold cancels, anything shorter snaps back. Gives
+                    // landscape the same escape as the portrait sheet.
                     val dismissPx = INLINE_PANEL_DISMISS_DRAG.toPx()
                     detectHorizontalDragGestures(
                         onDragEnd = {
@@ -143,7 +145,6 @@ fun BoxScope.RxScanStage(
                     prescriberFName = flowState.phiPrescriberFName,
                     prescriberLName = flowState.phiPrescriberLName,
                     prescriberDea = flowState.phiPrescriberDea,
-                    prescriberLicenceNo = flowState.phiPrescriberLicenceNo,
                     facilityName = flowState.phiFacilityName,
                     onCancel = { onFlowAction(DispenseFlowAction.RxCancelled) },
                     onProceed = { onFlowAction(DispenseFlowAction.RxProceedTapped) },
