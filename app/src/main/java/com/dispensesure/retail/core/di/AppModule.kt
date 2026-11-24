@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
+import java.time.Clock
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -48,5 +49,9 @@ object AppModule {
     @Singleton
     fun provideLocationProvider(@ApplicationContext context: Context): LocationProvider =
         LocationProvider(context)
+
+    // Device clock; tests swap in Clock.fixed to pin "today".
+    @Provides
+    fun provideClock(): Clock = Clock.systemDefaultZone()
 
 }
