@@ -395,14 +395,17 @@ fun DrugCountRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = data.date,
-                        fontSize = responsiveSp(6.sp),
-                        lineHeight = lineHeightResponsiveSp,
-                        color = AppTheme.extendedColors.textColor.copy(alpha = 0.8f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (data.date.isNotEmpty()) {
+                        Text(
+                            text = data.date,
+                            fontSize = responsiveSp(7.5.sp),
+                            lineHeight = lineHeightResponsiveSp,
+                            fontWeight = FontWeight.Medium,
+                            color = AppTheme.extendedColors.textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
                 }
                 val pillMaxWidth = if (isTablet) 280.dp else 140.dp
