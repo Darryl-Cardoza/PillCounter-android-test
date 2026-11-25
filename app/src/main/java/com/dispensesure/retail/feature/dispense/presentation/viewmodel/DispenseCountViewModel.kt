@@ -40,6 +40,9 @@ import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountEffect
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountUiState
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseStage
+import com.dispensesure.retail.feature.expiry.domain.ExpiryCard
+import com.dispensesure.retail.feature.expiry.domain.ExpiryFlow
+import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +78,7 @@ class DispenseCountViewModel @Inject constructor(
     private val regionProvider: RegionProvider,
     private val auditLogger: AuditLogger,
     private val dispenseStepResolver: DispenseStepResolver,
+    private val expiryGate: ExpiryGate,
 ) : ViewModel() {
 
     private val logger = AppLogger("DispenseCountVM")
@@ -112,6 +116,8 @@ class DispenseCountViewModel @Inject constructor(
     // scan is already being resolved or its confirm dialog is awaiting a user tap.
     @Volatile private var isProcessingBottleScan = false
     private var pendingBottleScan: DispenseBottle? = null
+    // The Add / Replace question an expiry popup is holding back until Proceed.
+    private var pendingRescanOutcome: RescanOutcome? = null
 
     // True once the still on screen has been written, so a Done re-tap cannot write it twice.
     private var captureCommitted = false
@@ -187,6 +193,8 @@ class DispenseCountViewModel @Inject constructor(
             DispenseCountAction.AddBottleDismissed -> dismissBottleDialog(isAddDialog = true)
             DispenseCountAction.ReplaceBottleConfirmed -> onReplaceBottleConfirmed()
             DispenseCountAction.ReplaceBottleDismissed -> dismissBottleDialog(isAddDialog = false)
+            DispenseCountAction.ExpiryRejected -> onBottleExpiryRejected()
+            DispenseCountAction.ExpiryProceeded -> onBottleExpiryProceeded()
             DispenseCountAction.SkipBackCountTapped -> {
                 // Single-button "Skip": finish the txn without entering CONTAINER_PENDING.
                 _uiState.update { it.copy(showSkipStepDialog = false) }
@@ -749,17 +757,18 @@ class DispenseCountViewModel @Inject constructor(
                     barcodeImagePath = imagePath,
                 )
                 val countedSoFar = dispenseCountRepository.totalPillCount(txnId)
-                when (BottleRescanDecider.decide(bottles, scannedBottle, scan.isGs1, countedSoFar)) {
+                when (val outcome = BottleRescanDecider.decide(bottles, scannedBottle, scan.isGs1, countedSoFar)) {
                     RescanOutcome.AlreadyScanned -> showToast(R.string.bottle_already_scanned)
-                    RescanOutcome.AskAddNew -> {
+                    RescanOutcome.AskAddNew, RescanOutcome.AskReplace -> {
                         pendingBottleScan = scannedBottle
                         isDialogShown = true
-                        _uiState.update { it.copy(showAddBottleDialog = true) }
-                    }
-                    RescanOutcome.AskReplace -> {
-                        pendingBottleScan = scannedBottle
-                        isDialogShown = true
-                        _uiState.update { it.copy(showReplaceBottleDialog = true) }
+                        val warning = checkBottleExpiry(scannedBottle)
+                        if (warning == null) {
+                            showBottleDialog(outcome)
+                        } else {
+                            pendingRescanOutcome = outcome
+                            _uiState.update { it.copy(expiryWarning = warning) }
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -771,6 +780,41 @@ class DispenseCountViewModel @Inject constructor(
                 if (!isDialogShown) isProcessingBottleScan = false
             }
         }
+    }
+
+    private fun checkBottleExpiry(bottle: DispenseBottle) = loadedTxn?.let { txn ->
+        expiryGate.check(
+            bottleExpiry = bottle.expirationDate,
+            dosageStartDate = txn.dosageStartDate,
+            dosageEndDate = txn.dosageEndDate,
+            flow = ExpiryFlow.DISPENSE,
+            card = ExpiryCard(txn.drugName, txn.ndc, bottle.lotNumber, txn.rxNo),
+        )
+    }
+
+    private fun showBottleDialog(outcome: RescanOutcome) {
+        _uiState.update {
+            if (outcome == RescanOutcome.AskAddNew) it.copy(showAddBottleDialog = true) else it.copy(showReplaceBottleDialog = true)
+        }
+    }
+
+    private fun onBottleExpiryProceeded() {
+        if (_uiState.value.expiryWarning?.isBlocking == true) return
+        val outcome = pendingRescanOutcome ?: return
+        pendingRescanOutcome = null
+        _uiState.update { it.copy(expiryWarning = null) }
+        showBottleDialog(outcome)
+    }
+
+    // Drops the bottle and keeps the count; the screen pauses the scanner before reading again.
+    private fun onBottleExpiryRejected() {
+        val warning = _uiState.value.expiryWarning ?: return
+        expiryGate.onRejected(warning)
+        pendingRescanOutcome = null
+        pendingBottleScan = null
+        isProcessingBottleScan = false
+        _uiState.update { it.copy(expiryWarning = null) }
+        _effects.trySend(DispenseCountEffect.ScanCooldown)
     }
 
     private fun onAddBottleConfirmed() {

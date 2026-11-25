@@ -7,6 +7,7 @@ import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.scanning.domain.model.DetectedPill
 import com.dispensesure.retail.core.scanning.logic.CameraHelper
 import com.dispensesure.retail.core.scanning.logic.TrayColor
+import com.dispensesure.retail.feature.expiry.domain.ExpiryWarning
 
 /** The container scan, then the pill count. */
 enum class LooseCountStage { SCAN_CONTAINER, COUNTING }
@@ -39,6 +40,8 @@ data class LooseCountUiState(
     // False once the batch has reached the pharmacy system.
     val canReset: Boolean = true,
     val isVoiceOverEnabled: Boolean = false,
+    // Expiry advisory for the scanned container; counting waits until Proceed or Cancel.
+    val expiryWarning: ExpiryWarning? = null,
 ) {
     val totalCount: Int
         get() = entries.sumOf { entry -> entry.pillCount }
@@ -65,6 +68,8 @@ sealed interface LooseCountAction {
     data object CameraReady : LooseCountAction
     data class FrameArrived(val image: ImageProxy) : LooseCountAction
     data class FilteredPillsDrawn(val filteredPills: List<DetectedPill>) : LooseCountAction
+    data object ExpiryRejected : LooseCountAction
+    data object ExpiryProceeded : LooseCountAction
 }
 
 /** One-off things the screen does for its view model. */
@@ -73,6 +78,9 @@ sealed interface LooseCountEffect {
 
     // A container scan was turned away. No toast: read again at once; a toast: after a pause.
     data class ContainerRejected(@StringRes val toastText: Int?, val formatArg: String? = null) : LooseCountEffect
+
+    // Expiry popup cancelled: pause the scanner briefly so the bottle still in view doesn't fire again.
+    data object ExpiryRejected : LooseCountEffect
 
     // Saved: hand the batch id back to the sealed-bottle screen and leave.
     data class CountSaved(val batchId: Long) : LooseCountEffect

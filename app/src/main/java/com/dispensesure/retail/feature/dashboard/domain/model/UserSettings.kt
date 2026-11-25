@@ -28,4 +28,5 @@ data class UserSettings(
     @Json(name = "barcode_format") val barcodeFormat: String? = null,
     @Json(name = "is_facelock_enabled") val isFaceLockEnabled: Boolean? = null,
     @Json(name = "is_phi_enabled") val isPhiEnabled: Boolean? = null,
+    @Json(name = "drug_expiry_warning_days") val drugExpiryWarningDays: Int? = null,
 )

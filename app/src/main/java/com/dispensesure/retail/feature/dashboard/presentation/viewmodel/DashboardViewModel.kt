@@ -448,6 +448,13 @@ class DashboardViewModel @Inject constructor(
                             preferenceHelper.saveUserId(entity.userId)
                             preferenceHelper.setKeyBucketList(payload.data?.settings?.bucket ?: emptyList())
                             preferenceHelper.saveIsColorImageEnabled(payload.data?.settings?.isColorImageEnabled ?: true)
+                            // A missing value resets to the default (90) so a removed setting doesn't linger.
+                            val expiryWarningDays = detail.settings?.drugExpiryWarningDays
+                            if (expiryWarningDays != null) {
+                                preferenceHelper.setDrugExpiryWarningDays(expiryWarningDays)
+                            } else {
+                                preferenceHelper.resetDrugExpiryWarningDays()
+                            }
                             logServerConfigChange(ServerSetting.HL7_ENABLED, preferenceHelper.isHl7Enabled(), entity.isHl7Enable)
                             preferenceHelper.setHl7Enabled(entity.isHl7Enable)
                             // Persist is_standalone so the RX-scan flow knows whether it may

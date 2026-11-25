@@ -3,6 +3,7 @@ package com.dispensesure.retail.feature.dispense.domain.model
 import android.graphics.Bitmap
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.scanning.domain.model.TxnDetail
+import com.dispensesure.retail.feature.expiry.domain.ExpiryWarning
 
 /**
  * Represents the UI state for the pill counting process.
@@ -37,6 +38,8 @@ data class DispenseCountUiState(
     val showCountMismatchDialog: Boolean = false,
     val showAddBottleDialog: Boolean = false,
     val showReplaceBottleDialog: Boolean = false,
+    // Expiry popup for a mid-count bottle; the Add / Replace dialog waits behind it.
+    val expiryWarning: ExpiryWarning? = null,
     val showSkipStepDialog: Boolean = false,
 ) {
     val totalCount: Int

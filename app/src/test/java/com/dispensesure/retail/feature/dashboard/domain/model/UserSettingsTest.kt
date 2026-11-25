@@ -66,6 +66,16 @@ class UserSettingsTest {
         Moshi.Builder().add(KotlinJsonAdapterFactory()).build().adapter(UserSettings::class.java).fromJson(json)!!
 
     @Test
+    fun drugExpiryWarningDays_parsesFromDrugExpiryWarningDays() {
+        assertEquals(30, parse("""{"drug_expiry_warning_days": 30}""").drugExpiryWarningDays)
+    }
+
+    @Test
+    fun drugExpiryWarningDays_isNullWhenMissing() {
+        assertNull(parse("""{}""").drugExpiryWarningDays)
+    }
+
+    @Test
     fun isFaceLockEnabled_parsesFromIsFacelockEnabled() {
         assertEquals(false, parse("""{"is_facelock_enabled": false}""").isFaceLockEnabled)
         assertEquals(true, parse("""{"is_facelock_enabled": true}""").isFaceLockEnabled)

@@ -8,4 +8,7 @@ sealed interface DispenseCountEffect {
 
     // The dispense is complete: back to the queue, or the Dashboard when it is empty.
     data object Finished : DispenseCountEffect
+
+    // A mid-count bottle was turned away: pause the scanner briefly before reading again.
+    data object ScanCooldown : DispenseCountEffect
 }

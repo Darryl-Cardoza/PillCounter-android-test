@@ -480,6 +480,43 @@ class AnalyticsObserverTest {
     }
 
     @Test
+    fun `CountBlocked EXPIRED increments safety_expired_blocked`() = runTest(UnconfinedTestDispatcher()) {
+        makeObserver().startObserving(backgroundScope)
+
+        bus.tryPost(DomainEvent.CountBlocked(DomainEvent.BlockReason.EXPIRED))
+        advanceUntilIdle()
+
+        assertTrue(lastIncrements.any { it.field == AnalyticsField.SAFETY_EXPIRED_BLOCKED && it.delta == 1L })
+    }
+
+    @Test
+    fun `ExpiryWarningShown EXPIRED increments expiry_expired_shown`() = runTest(UnconfinedTestDispatcher()) {
+        assertExpiryShownMapsTo(DomainEvent.ExpiryShownKind.EXPIRED, AnalyticsField.EXPIRY_EXPIRED_SHOWN)
+    }
+
+    @Test
+    fun `ExpiryWarningShown BEFORE_DOSAGE_END increments expiry_before_dosage_end`() = runTest(UnconfinedTestDispatcher()) {
+        assertExpiryShownMapsTo(DomainEvent.ExpiryShownKind.BEFORE_DOSAGE_END, AnalyticsField.EXPIRY_BEFORE_DOSAGE_END)
+    }
+
+    @Test
+    fun `ExpiryWarningShown NEAR_EXPIRY increments expiry_near_shown`() = runTest(UnconfinedTestDispatcher()) {
+        assertExpiryShownMapsTo(DomainEvent.ExpiryShownKind.NEAR_EXPIRY, AnalyticsField.EXPIRY_NEAR_SHOWN)
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.assertExpiryShownMapsTo(
+        kind: DomainEvent.ExpiryShownKind,
+        field: AnalyticsField,
+    ) {
+        makeObserver().startObserving(backgroundScope)
+
+        bus.tryPost(DomainEvent.ExpiryWarningShown(kind))
+        advanceUntilIdle()
+
+        assertTrue(lastIncrements.any { it.field == field && it.delta == 1L })
+    }
+
+    @Test
     fun `RxLabelProceeded increments origin_rx_label_proceeded`() = runTest(UnconfinedTestDispatcher()) {
         val observer = makeObserver()
         observer.startObserving(backgroundScope)

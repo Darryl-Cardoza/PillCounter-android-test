@@ -31,6 +31,8 @@ import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowEffect
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseStage
 import com.dispensesure.retail.feature.dispense.domain.model.StandaloneRxDraft
+import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
+import com.dispensesure.retail.feature.expiry.domain.ExpiryReason
 import com.dispensesure.retail.navigation.Screen
 import com.dispensesure.retail.util.MainDispatcherRule
 import io.mockk.coEvery
@@ -56,6 +58,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 private const val RAW_RX_LABEL = "RX999|NDC123|10|B1"
 private const val GTIN = "00368540100014"
@@ -75,6 +80,10 @@ class DispenseFlowViewModelTest {
     private val auditLogger: AuditLogger = mockk(relaxed = true)
     private val dispenseStepResolver: DispenseStepResolver = mockk()
     private val firstBottle = DispenseBottle(lotNumber = "LOT1", expirationDate = "01-31-2030", serialNumber = "SN1")
+    // Today is 2026-02-10. The relaxed prefs mock returns 0 warning days, so only expired / today / Rx-window fire.
+    private val expiryGate = ExpiryGate(
+        preferenceHelper, mockk(relaxed = true), Clock.fixed(Instant.parse("2026-02-10T12:00:00Z"), ZoneOffset.UTC),
+    )
 
     @Before
     fun setUp() {
@@ -114,6 +123,7 @@ class DispenseFlowViewModelTest {
         auditLogger = auditLogger,
         dispenseStepResolver = dispenseStepResolver,
         domainEventBus = mockk(relaxed = true),
+        expiryGate = expiryGate,
     )
 
     private fun drug(
@@ -139,9 +149,12 @@ class DispenseFlowViewModelTest {
         rxNo: String? = "RX999",
         targetCount: Int? = 10,
         bucketId: String? = null,
+        dosageStartDate: String? = null,
+        dosageEndDate: String? = null,
     ) = DispenseTxnEntity(
         txnId = txnId, drugId = drugId, status = CountStatus.PARTIAL, isNdcVerified = isNdcVerified,
         rxNo = rxNo, targetCount = targetCount, bucketId = bucketId,
+        dosageStartDate = dosageStartDate, dosageEndDate = dosageEndDate,
     )
 
     private fun label(rxNo: String? = "RX999", qty: String? = "10", bucket: String? = "B1") =
@@ -157,8 +170,11 @@ class DispenseFlowViewModelTest {
     }
 
     /** Txn 7 picked up on the container step, as a resumed dispense lands. */
-    private fun TestScope.containerStepViewModel(orderedDrug: DrugMasterEntity? = drug()): DispenseFlowViewModel {
-        coEvery { dispenseFlowRepository.loadTxn(7L) } returns txn(isNdcVerified = false)
+    private fun TestScope.containerStepViewModel(
+        orderedDrug: DrugMasterEntity? = drug(),
+        order: DispenseTxnEntity = txn(isNdcVerified = false),
+    ): DispenseFlowViewModel {
+        coEvery { dispenseFlowRepository.loadTxn(7L) } returns order
         coEvery { dispenseFlowRepository.loadDrug(10L) } returns orderedDrug
         val viewModel = createViewModel(txnId = 7L)
         advanceUntilIdle()
@@ -180,9 +196,13 @@ class DispenseFlowViewModelTest {
         advanceUntilIdle()
     }
 
-    private fun TestScope.scanContainer(viewModel: DispenseFlowViewModel, outcome: ContainerOutcome) {
+    private fun TestScope.scanContainer(
+        viewModel: DispenseFlowViewModel,
+        outcome: ContainerOutcome,
+        bottle: DispenseBottle = firstBottle,
+    ) {
         coEvery { containerVerifier.verify(any(), any()) } returns outcome
-        viewModel.onAction(DispenseFlowAction.ContainerScanned(GTIN, firstBottle))
+        viewModel.onAction(DispenseFlowAction.ContainerScanned(GTIN, bottle))
         advanceUntilIdle()
     }
 
@@ -999,6 +1019,185 @@ class DispenseFlowViewModelTest {
         assertNull(state.ndcPackageQty)
         assertNull(state.ndcDrugType)
         assertEquals("", state.drugImage)
+    }
+
+    // ───────────────────────────── expiry gate ─────────────────────────────
+
+    private val expiredBottle = firstBottle.copy(expirationDate = "02-09-2026")
+
+    @Test
+    fun `expired bottle on a saved match blocks and stays on PRE_NDC`() = runTest {
+        val viewModel = containerStepViewModel()
+
+        scanContainer(viewModel, ContainerOutcome.SavedMatch(drug()), expiredBottle)
+
+        val state = viewModel.uiState.value
+        assertTrue(state.expiryWarning!!.isBlocking)
+        assertEquals(DispenseStage.PRE_NDC, state.stage)
+        assertFalse(state.isLoading)
+        assertEquals("NDC123", state.expiryWarning!!.card.drugCode)
+        assertEquals("LOT1", state.expiryWarning!!.card.lotNumber)
+        assertEquals("RX999", state.expiryWarning!!.card.rxNo)
+        coVerify(exactly = 0) { dispenseFlowRepository.markContainerVerified(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `proceed on a soft warning advances to counting`() = runTest {
+        val viewModel = containerStepViewModel()
+        val todayBottle = firstBottle.copy(expirationDate = "02-10-2026")
+        scanContainer(viewModel, ContainerOutcome.ServerMatch(drug(), SERVER_IMAGE_URL), todayBottle)
+        assertEquals(ExpiryReason.ExpiresToday, viewModel.uiState.value.expiryWarning?.reason)
+
+        viewModel.onAction(DispenseFlowAction.ExpiryProceeded)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.expiryWarning)
+        assertEquals(DispenseStage.COUNTING, viewModel.uiState.value.stage)
+        coVerify { dispenseFlowRepository.markContainerVerified(7L, false, null, todayBottle) }
+    }
+
+    @Test
+    fun `reject clears the first bottle, writes nothing and asks for a scan cooldown`() = runTest {
+        val viewModel = containerStepViewModel()
+        val effects = collectEffects(viewModel)
+        scanContainer(viewModel, ContainerOutcome.SavedMatch(drug()), expiredBottle)
+
+        viewModel.onAction(DispenseFlowAction.ExpiryRejected)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.expiryWarning)
+        assertNull(state.pendingFirstBottle)
+        assertEquals("", state.ndcScannedValue)
+        assertEquals("", state.ndcDrugName)
+        assertEquals(DispenseStage.PRE_NDC, state.stage)
+        assertEquals(listOf(DispenseFlowEffect.ScanRejected(null, pauseScanning = true)), effects)
+        coVerify(exactly = 0) { dispenseFlowRepository.markContainerVerified(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `reject keeps the order's image, strength and form on the details bar`() = runTest {
+        val viewModel = containerStepViewModel(
+            orderedDrug = drug(drugImagePath = "/images/aspirin.webp", strength = "10 mg", dosageForm = "Tablet"),
+        )
+        scanContainer(viewModel, ContainerOutcome.SavedMatch(drug()), expiredBottle)
+
+        viewModel.onAction(DispenseFlowAction.ExpiryRejected)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("/images/aspirin.webp", state.drugImage)
+        assertEquals("10 mg", state.ndcStrength)
+        assertEquals("Tablet", state.ndcDosageForm)
+        assertNull(state.ndcPackageQty)
+        assertNull(state.ndcDrugType)
+    }
+
+    @Test
+    fun `reject after a substitute puts back the order's image, strength, form and hazard flag`() = runTest {
+        val orderedDrug = drug(drugImagePath = "/images/aspirin.webp", strength = "10 mg", dosageForm = "Tablet")
+        val viewModel = containerStepViewModel(orderedDrug = orderedDrug)
+        coEvery { dispenseFlowRepository.loadOrderedDrug(7L) } returns orderedDrug
+        val generic = drug(ndc = "SUBNDC", strength = "20 mg", dosageForm = "Capsule", isHazardous = true)
+        scanContainer(viewModel, ContainerOutcome.Substitute(generic, SERVER_IMAGE_URL), expiredBottle)
+
+        viewModel.onAction(DispenseFlowAction.ExpiryRejected)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("/images/aspirin.webp", state.drugImage)
+        assertEquals("10 mg", state.ndcStrength)
+        assertEquals("Tablet", state.ndcDosageForm)
+        assertFalse(state.isHazardous)
+        assertEquals("", state.ndcScannedValue)
+    }
+
+    @Test
+    fun `substitute shows the expiry warning before the equivalence dialog`() = runTest {
+        val viewModel = containerStepViewModel()
+        scanContainer(viewModel, ContainerOutcome.Substitute(drug(ndc = "SUBNDC", drugName = "Generic"), SERVER_IMAGE_URL), firstBottle.copy(expirationDate = "02-10-2026"))
+
+        assertEquals("SUBNDC", viewModel.uiState.value.expiryWarning?.card?.drugCode)
+        assertEquals("Generic", viewModel.uiState.value.expiryWarning?.card?.drugName)
+        assertFalse(viewModel.uiState.value.showNdcEquivalenceDialog)
+
+        viewModel.onAction(DispenseFlowAction.ExpiryProceeded)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showNdcEquivalenceDialog)
+        assertEquals(DispenseStage.PRE_NDC, viewModel.uiState.value.stage)
+
+        viewModel.onAction(DispenseFlowAction.SubstituteConfirmed)
+        advanceUntilIdle()
+        assertEquals(DispenseStage.COUNTING, viewModel.uiState.value.stage)
+    }
+
+    @Test
+    fun `mismatch never shows an expiry warning`() = runTest {
+        val viewModel = containerStepViewModel()
+
+        scanContainer(viewModel, ContainerOutcome.Mismatch(drug(ndc = "DIFFERENT")), expiredBottle)
+
+        assertNull(viewModel.uiState.value.expiryWarning)
+    }
+
+    @Test
+    fun `good bottle advances exactly as before`() = runTest {
+        val viewModel = containerStepViewModel()
+
+        scanContainer(viewModel, ContainerOutcome.SavedMatch(drug()))
+
+        assertNull(viewModel.uiState.value.expiryWarning)
+        assertEquals(DispenseStage.COUNTING, viewModel.uiState.value.stage)
+    }
+
+    @Test
+    fun `HL7 txn window is used for rule 2`() = runTest {
+        val viewModel = containerStepViewModel(
+            order = txn(isNdcVerified = false, dosageStartDate = "20260201", dosageEndDate = "20260221"),
+        )
+
+        scanContainer(viewModel, ContainerOutcome.SavedMatch(drug()), firstBottle.copy(expirationDate = "02-14-2026"))
+
+        assertEquals(ExpiryReason.BeforeDosageEnd(7), viewModel.uiState.value.expiryWarning?.reason)
+        assertEquals(DispenseStage.PRE_NDC, viewModel.uiState.value.stage)
+    }
+
+    @Test
+    fun `Cancel on the Rx sheet clears the order's dosage window`() = runTest {
+        val viewModel = createViewModel()
+        scanRxLabel(viewModel, RxScanOutcome.Resume(txn(dosageStartDate = "20260201", dosageEndDate = "20260221"), drug(), label()))
+
+        viewModel.onAction(DispenseFlowAction.RxCancelled)
+
+        assertNull(viewModel.uiState.value.dosageStartDate)
+        assertNull(viewModel.uiState.value.dosageEndDate)
+    }
+
+    @Test
+    fun `a standalone Rx does not use an earlier order's dosage window`() = runTest {
+        val viewModel = createViewModel()
+        scanRxLabel(viewModel, RxScanOutcome.Resume(txn(dosageStartDate = "20260201", dosageEndDate = "20260221"), drug(), label()))
+        scanRxLabel(viewModel, RxScanOutcome.Standalone(StandaloneRxDraft(55L, "RX999", null, "B1", 10), drug(drugId = 55L)))
+        viewModel.onAction(DispenseFlowAction.RxProceedTapped)
+        advanceUntilIdle()
+
+        scanContainer(viewModel, ContainerOutcome.SavedMatch(drug()), firstBottle.copy(expirationDate = "02-14-2026"))
+
+        assertNull(viewModel.uiState.value.expiryWarning)
+        assertEquals(DispenseStage.COUNTING, viewModel.uiState.value.stage)
+    }
+
+    @Test
+    fun `proceed on a blocking warning does nothing`() = runTest {
+        val viewModel = containerStepViewModel()
+        scanContainer(viewModel, ContainerOutcome.SavedMatch(drug()), expiredBottle)
+
+        viewModel.onAction(DispenseFlowAction.ExpiryProceeded)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.expiryWarning!!.isBlocking)
+        assertEquals(DispenseStage.PRE_NDC, viewModel.uiState.value.stage)
+        coVerify(exactly = 0) { dispenseFlowRepository.markContainerVerified(any(), any(), any(), any()) }
     }
 
     // ───────────────────────────── vial label ─────────────────────────────

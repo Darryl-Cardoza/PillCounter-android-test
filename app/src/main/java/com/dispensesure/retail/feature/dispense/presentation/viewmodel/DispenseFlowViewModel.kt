@@ -37,6 +37,9 @@ import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowEffect
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowUiState
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseStage
 import com.dispensesure.retail.feature.dispense.domain.model.StandaloneRxDraft
+import com.dispensesure.retail.feature.expiry.domain.ExpiryCard
+import com.dispensesure.retail.feature.expiry.domain.ExpiryFlow
+import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
 import com.dispensesure.retail.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -83,6 +86,7 @@ class DispenseFlowViewModel @Inject constructor(
     private val auditLogger: AuditLogger,
     private val dispenseStepResolver: DispenseStepResolver,
     private val domainEventBus: DomainEventBus,
+    private val expiryGate: ExpiryGate,
 ) : ViewModel() {
 
     private val logger = AppLogger("DispenseFlowVM")
@@ -107,6 +111,10 @@ class DispenseFlowViewModel @Inject constructor(
     // Timestamp of the last VIAL RX-mismatch toast, used to debounce repeated
     // misses on the same wrong vial.
     private var lastVialMismatchToastAt: Long = 0L
+
+    // What Proceed on the expiry popup resumes: counting, or the substitute's equivalence dialog.
+    private enum class PendingExpiryStep { ADVANCE, SHOW_EQUIVALENCE }
+    private var pendingExpiryStep: PendingExpiryStep? = null
 
     init {
         // Queue mode: initialize the QUEUE stage and start observing dispense transactions.
@@ -136,6 +144,8 @@ class DispenseFlowViewModel @Inject constructor(
             DispenseFlowAction.SubstituteConfirmed -> confirmSubstitute()
             DispenseFlowAction.SubstituteDismissed -> dismissNdcEquivalenceDialog()
             DispenseFlowAction.OnHoldDismissed -> dismissOnHoldDialog()
+            DispenseFlowAction.ExpiryRejected -> onExpiryRejected()
+            DispenseFlowAction.ExpiryProceeded -> onExpiryProceeded()
             is DispenseFlowAction.QueueFilterSelected -> setQueueFilter(action.filter)
             is DispenseFlowAction.QueueItemTapped -> resumeFromQueue(action.txnId)
             DispenseFlowAction.LeavingForQueue -> enterQueueMode()
@@ -247,6 +257,8 @@ class DispenseFlowViewModel @Inject constructor(
         ndcDosageForm = drug?.dosageForm,
         selectedBucketId = txn.bucketId.orEmpty(),
         txnCreatedAt = txn.createdAt,
+        dosageStartDate = txn.dosageStartDate,
+        dosageEndDate = txn.dosageEndDate,
     )
 
     // ─────────────────────────── Rx label ───────────────────────────
@@ -390,6 +402,8 @@ class DispenseFlowViewModel @Inject constructor(
                 sigDirections = null,
                 sigFrequencyCode = null,
                 sigRefillsRemaining = null,
+                dosageStartDate = null,
+                dosageEndDate = null,
             )
         }
     }
@@ -508,6 +522,8 @@ class DispenseFlowViewModel @Inject constructor(
                 drugImage = "",
                 selectedBucketId = "",
                 isHazardous = false,
+                dosageStartDate = null,
+                dosageEndDate = null,
             )
         }
     }
@@ -526,6 +542,7 @@ class DispenseFlowViewModel @Inject constructor(
     private fun onNdcBarcodeRead(scannedCode: String, firstBottle: DispenseBottle?) {
         if (_uiState.value.stage != DispenseStage.PRE_NDC) return
         if (_uiState.value.isLoading) return
+        if (_uiState.value.expiryWarning != null) return
         if (scannedCode.isBlank()) {
             rejectScan(R.string.scan_correct_label, pauseScanning = false)
             return
@@ -579,27 +596,9 @@ class DispenseFlowViewModel @Inject constructor(
                     )
                 }
                 logger.i("[HAZARDOUS] NDC scan → local DB: ndc=${drug.ndc} drug=${drug.drugName} isHazardous=${drug.isHazardous}")
-                advanceToCountingStage()
+                if (!holdForExpiry(drug, PendingExpiryStep.ADVANCE)) advanceToCountingStage()
             }
-            is ContainerOutcome.Substitute -> {
-                val drug = outcome.drug
-                val displayName = drug.drugName.orEmpty()
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        ndcScannedValue = drug.ndc,
-                        ndcDrugName = displayName,
-                        ndcPackageQty = drug.packageQty,
-                        ndcDrugType = drug.drugType,
-                        ndcStrength = drug.strength,
-                        drugImage = outcome.imageUrl ?: it.drugImage,
-                        ndcDosageForm = drug.dosageForm,
-                        showNdcEquivalenceDialog = true,
-                        isHazardous = drug.isHazardous,
-                    )
-                }
-                logger.i("[HAZARDOUS] NDC scan → substitute: serverNdc=${drug.ndc} drug=$displayName isHazardous=${drug.isHazardous}")
-            }
+            is ContainerOutcome.Substitute -> applySubstitute(outcome)
             is ContainerOutcome.Mismatch -> {
                 // Surface a non-blocking toast and let the user
                 // rescan — the popup-style dialog was too heavy for this case.
@@ -626,10 +625,113 @@ class DispenseFlowViewModel @Inject constructor(
                     )
                 }
                 logger.i("[HAZARDOUS] NDC scan → server match: ndc=${drug.ndc} drug=$displayName isHazardous=${drug.isHazardous}")
-                advanceToCountingStage()
+                if (!holdForExpiry(drug, PendingExpiryStep.ADVANCE)) advanceToCountingStage()
             }
             ContainerOutcome.NotFound -> rejectScan(R.string.the_scanned_ndc_does_not_match, pauseScanning = false)
             ContainerOutcome.LookupFailed -> showGenericError()
+        }
+    }
+
+    // A generic equivalent of the ordered drug: fill the scan fields, then expiry, then the equivalence dialog.
+    private fun applySubstitute(outcome: ContainerOutcome.Substitute) {
+        val drug = outcome.drug
+        val displayName = drug.drugName.orEmpty()
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                ndcScannedValue = drug.ndc,
+                ndcDrugName = displayName,
+                ndcPackageQty = drug.packageQty,
+                ndcDrugType = drug.drugType,
+                ndcStrength = drug.strength,
+                drugImage = outcome.imageUrl ?: it.drugImage,
+                ndcDosageForm = drug.dosageForm,
+                isHazardous = drug.isHazardous,
+            )
+        }
+        logger.i("[HAZARDOUS] NDC scan → substitute: serverNdc=${drug.ndc} drug=$displayName isHazardous=${drug.isHazardous}")
+        // Expiry is checked first; the equivalence dialog waits for Proceed.
+        if (!holdForExpiry(drug, PendingExpiryStep.SHOW_EQUIVALENCE)) {
+            _uiState.update { it.copy(showNdcEquivalenceDialog = true) }
+        }
+    }
+
+    // Checks the first bottle's expiry. True when a popup now holds the scan at [step].
+    private fun holdForExpiry(drug: DrugMasterEntity, step: PendingExpiryStep): Boolean {
+        val state = _uiState.value
+        val bottle = state.pendingFirstBottle
+        val warning = expiryGate.check(
+            bottleExpiry = bottle?.expirationDate,
+            dosageStartDate = state.dosageStartDate,
+            dosageEndDate = state.dosageEndDate,
+            flow = ExpiryFlow.DISPENSE,
+            card = ExpiryCard(drug.drugName, drug.ndc, bottle?.lotNumber, state.rxNo),
+        ) ?: return false
+        pendingExpiryStep = step
+        _uiState.update { it.copy(expiryWarning = warning, isLoading = false) }
+        return true
+    }
+
+    private fun onExpiryProceeded() {
+        if (_uiState.value.expiryWarning?.isBlocking == true) return
+        val step = pendingExpiryStep ?: return
+        pendingExpiryStep = null
+        _uiState.update { it.copy(expiryWarning = null) }
+        when (step) {
+            PendingExpiryStep.SHOW_EQUIVALENCE -> _uiState.update { it.copy(showNdcEquivalenceDialog = true) }
+            PendingExpiryStep.ADVANCE -> viewModelScope.launch {
+                try {
+                    advanceToCountingStage()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.e("Advance to counting stage failed after expiry proceed", e, event = LogEvent.NDC_SCAN_FAILED)
+                    _effects.trySend(DispenseFlowEffect.GenericError)
+                }
+            }
+        }
+    }
+
+    // Drops the bottle: nothing is written, the scan fields clear, and scanning resumes after the cooldown.
+    private fun onExpiryRejected() {
+        val warning = _uiState.value.expiryWarning ?: return
+        expiryGate.onRejected(warning)
+        pendingExpiryStep = null
+        _uiState.update {
+            it.copy(
+                expiryWarning = null,
+                pendingFirstBottle = null,
+                ndcScannedValue = "",
+                ndcDrugName = "",
+                ndcPackageQty = null,
+                ndcDrugType = null,
+            )
+        }
+        rejectScan(toastText = null, pauseScanning = true)
+        restoreOrderDetails()
+    }
+
+    // A substitute scan wrote its own image, strength, form and hazard flag; put the order's back.
+    // A failed lookup keeps what is shown.
+    private fun restoreOrderDetails() {
+        val txnId = _uiState.value.txnId.takeIf { it != 0L } ?: return
+        viewModelScope.launch {
+            val drug = try {
+                dispenseFlowRepository.loadOrderedDrug(txnId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.e("Drug lookup after expiry reject failed", e, event = LogEvent.NDC_SCAN_FAILED)
+                null
+            } ?: return@launch
+            _uiState.update {
+                it.copy(
+                    drugImage = drug.drugImagePath.orEmpty(),
+                    ndcStrength = drug.strength,
+                    ndcDosageForm = drug.dosageForm,
+                    isHazardous = drug.isHazardous,
+                )
+            }
         }
     }
 

@@ -123,6 +123,8 @@ class Hl7OrderProcessor @Inject constructor(
                 frequencyCode = order.frequencyCode,
                 refillsRemaining = order.refillsRemaining,
                 status = null,
+                dosageStartDate = order.dosageStartDate,
+                dosageEndDate = order.dosageEndDate,
             )
             txnId = existing.txnId
         } else {
@@ -143,6 +145,8 @@ class Hl7OrderProcessor @Inject constructor(
                 sigDirections = order.sigDirections,
                 frequencyCode = order.frequencyCode,
                 refillsRemaining = order.refillsRemaining,
+                dosageStartDate = order.dosageStartDate,
+                dosageEndDate = order.dosageEndDate,
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
         }
@@ -269,6 +273,8 @@ class Hl7OrderProcessor @Inject constructor(
                 frequencyCode = order.frequencyCode,
                 refillsRemaining = order.refillsRemaining,
                 status = null,
+                dosageStartDate = order.dosageStartDate,
+                dosageEndDate = order.dosageEndDate,
             )
             txnId = existing.txnId
         } else {
@@ -289,6 +295,8 @@ class Hl7OrderProcessor @Inject constructor(
                 sigDirections = order.sigDirections,
                 frequencyCode = order.frequencyCode,
                 refillsRemaining = order.refillsRemaining,
+                dosageStartDate = order.dosageStartDate,
+                dosageEndDate = order.dosageEndDate,
             )
             txnId = dispenseTxnDao.upsertPreservingId(txn)
         }

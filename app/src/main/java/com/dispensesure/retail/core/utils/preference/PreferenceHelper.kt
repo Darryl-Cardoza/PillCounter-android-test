@@ -89,6 +89,8 @@ private const val DEFAULT_OFFLINE_SESSION_THRESHOLD_SECONDS = 86_400L
 
 private const val KEY_IS_COLOR_IMAGE_ENABLED = "is_color_image_enabled"
 private const val KEY_IS_PHI_ENABLED = "is_phi_enabled"
+private const val KEY_DRUG_EXPIRY_WARNING_DAYS = "drug_expiry_warning_days"
+private const val DEFAULT_DRUG_EXPIRY_WARNING_DAYS = 90
 
 @Singleton
 class PreferenceHelper @Inject constructor(
@@ -295,6 +297,16 @@ class PreferenceHelper @Inject constructor(
         logger.d("Retrieved history retention: $days days")
         return days
     }
+
+    // ─────────────────────────── DRUG EXPIRY WARNING DAYS ───────────────────────────
+
+    // Near-expiry threshold from auth/me. 90 when the server never sent one; 0 turns the rule off.
+    fun getDrugExpiryWarningDays(): Int =
+        prefs.getInt(KEY_DRUG_EXPIRY_WARNING_DAYS, DEFAULT_DRUG_EXPIRY_WARNING_DAYS)
+
+    fun setDrugExpiryWarningDays(days: Int) = prefs.putInt(KEY_DRUG_EXPIRY_WARNING_DAYS, days)
+
+    fun resetDrugExpiryWarningDays() = prefs.remove(KEY_DRUG_EXPIRY_WARNING_DAYS)
 
     // ─────────────────────────── FACE LOCK TIMEOUT ───────────────────────────
 

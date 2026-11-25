@@ -47,5 +47,7 @@ sealed interface DispenseCountAction {
     data object AddBottleDismissed : DispenseCountAction
     data object ReplaceBottleConfirmed : DispenseCountAction
     data object ReplaceBottleDismissed : DispenseCountAction
+    data object ExpiryRejected : DispenseCountAction
+    data object ExpiryProceeded : DispenseCountAction
     data object SkipBackCountTapped : DispenseCountAction
 }

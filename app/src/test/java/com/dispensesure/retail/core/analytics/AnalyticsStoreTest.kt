@@ -95,6 +95,13 @@ class AnalyticsStoreTest {
     }
 
     @Test
+    fun `SAFETY_EXPIRED_BLOCKED accumulates into safetyExpiredBlocked`() = runTest {
+        store.apply(listOf(AnalyticsIncrement(AnalyticsField.SAFETY_EXPIRED_BLOCKED, 1L)), emptyList(), emptyList())
+        store.apply(listOf(AnalyticsIncrement(AnalyticsField.SAFETY_EXPIRED_BLOCKED, 1L)), emptyList(), emptyList())
+        assertEquals(2L, allRows()[0].safetyExpiredBlocked)
+    }
+
+    @Test
     fun `duration sentinel replaced on first value, min lowered by smaller value`() = runTest {
         store.apply(emptyList(), listOf(AnalyticsDuration(AnalyticsWorkType.DISPENSE_NORMAL, 120L)), emptyList())
         var row = allRows()[0]

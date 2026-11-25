@@ -220,6 +220,18 @@ object AppDatabaseMigrations {
         }
     }
 
+    /**
+     * v13 → v14: dispense txns get the Rx dosage window (empty on old rows), and daily analytics
+     * get the local-only expired-blocked counter.
+     */
+    val MIGRATION_13_14 = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `dispense_txn` ADD COLUMN `dosageStartDate` TEXT")
+            db.execSQL("ALTER TABLE `dispense_txn` ADD COLUMN `dosageEndDate` TEXT")
+            db.execSQL("ALTER TABLE `daily_analytics` ADD COLUMN `safetyExpiredBlocked` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
     /** v9 → v10: adds `daily_analytics` and `analytics_counted`. No existing table changes. */
     val MIGRATION_9_10 = object : Migration(9, 10) {
         override fun migrate(db: SupportSQLiteDatabase) {

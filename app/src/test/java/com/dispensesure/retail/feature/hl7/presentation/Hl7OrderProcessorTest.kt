@@ -181,6 +181,39 @@ class Hl7OrderProcessorTest {
     }
 
     @Test
+    fun `standard NW stores the dosage window`() = runTest {
+        processor.process(newOrder(order("NW").withWindow())).join()
+
+        val row = insertedRow()
+        assertEquals("20260201", row.dosageStartDate)
+        assertEquals("20260221", row.dosageEndDate)
+    }
+
+    @Test
+    fun `standard NW updating a saved row passes the dosage window`() = runTest {
+        coEvery { dispenseTxnDao.getByRxNoAndFillNo(RX, "0") } returns savedRow(CountStatus.PARTIAL, "0")
+
+        processor.process(newOrder(order("NW").withWindow())).join()
+
+        coVerify(exactly = 1) {
+            dispenseTxnDao.updateFromHl7Edit(
+                txnId = SAVED_TXN_ID, drugId = any(), targetCount = any(), priority = any(),
+                sigDirections = any(), frequencyCode = any(), refillsRemaining = any(), status = null,
+                now = any(), dosageStartDate = "20260201", dosageEndDate = "20260221",
+            )
+        }
+    }
+
+    @Test
+    fun `standard RF stores the dosage window`() = runTest {
+        processor.process(refill(order("RF", pendingRefills = 1, refillNumber = 2).withWindow())).join()
+
+        val row = insertedRow()
+        assertEquals("20260201", row.dosageStartDate)
+        assertEquals("20260221", row.dosageEndDate)
+    }
+
+    @Test
     fun `NW with no saved row logs DISPENSE_TXN_CREATED`() = runTest {
         processor.process(newOrder(order("NW"))).join()
 
@@ -433,6 +466,8 @@ class Hl7OrderProcessorTest {
         pendingRefills = pendingRefills,
         refillNumber = refillNumber,
     )
+
+    private fun OrderGroup.withWindow() = copy(dosageStartDate = "20260201", dosageEndDate = "20260221")
 
     private fun newOrder(order: OrderGroup) = Hl7OrderAction.NewOrder(order, message)
     private fun refill(order: OrderGroup) = Hl7OrderAction.Refill(order, message)

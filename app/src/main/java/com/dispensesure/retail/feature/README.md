@@ -30,6 +30,7 @@ picture see [`/docs/architecture.md`](../../../../../../../docs/architecture.md)
 | `profile` | View/update profile, delete account | `Profile` | `ProfileViewModel` | `IProfileApi` |
 | `settings` | App settings (history retention, CS double-count) | `Settings` | (uses `MainActivityViewModel` / settings repo) | settings API in `core/settings` |
 | `hl7` | HL7 orchestration (send/receive, notifications) | — (service-driven) | — | MLLP via `core/hl7` + HL7 AAR (`org.rite.hl7`) |
+| `expiry` | Bottle expiry check shared by dispense and stock count | — | — | — |
 
 ---
 
@@ -112,6 +113,13 @@ Lives in [`../core/scanning/`](../../core/scanning/).
   edits; `StockHl7Repository` answers inventory requests and sends batches
   (`INU^U05`). The wire text comes from `DispenseMessageBuilder` and
   `InventoryMessageBuilder`; both send with `Hl7ConfigProvider.current()`.
+
+### `expiry`
+
+- `ExpiryGate` (Hilt singleton) is injected by the scan view models in `dispense`
+  and `stockCount`. Each calls `check(...)` once the drug is known, before writing anything,
+  and shows the result with `ExpiryWarningDialog`.
+- `core/` must not import `feature/expiry`; analytics gets its own `ExpiryShownKind`.
 
 ---
 

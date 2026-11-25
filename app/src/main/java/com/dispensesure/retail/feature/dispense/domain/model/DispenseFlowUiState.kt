@@ -3,6 +3,7 @@ package com.dispensesure.retail.feature.dispense.domain.model
 import com.dispensesure.retail.core.scanning.domain.model.DispenseBottle
 import com.dispensesure.retail.feature.dashboard.domain.model.KpiFilter
 import com.dispensesure.retail.feature.dashboard.domain.model.QueueItem
+import com.dispensesure.retail.feature.expiry.domain.ExpiryWarning
 
 enum class DispenseStage { QUEUE, PRE_RX, PRE_NDC, COUNTING }
 
@@ -94,4 +95,10 @@ data class DispenseFlowUiState(
     // Creation timestamp (epoch millis) — used to show "Date written" on PHI sheet.
     // 0L for fresh standalone scans before the txn is created.
     val txnCreatedAt: Long = 0L,
+
+    // Rx dosage window from the order (yyyyMMdd), for the expiry check on the container scan.
+    val dosageStartDate: String? = null,
+    val dosageEndDate: String? = null,
+    // Expiry popup for the container just scanned; the scan waits until Proceed or Reject.
+    val expiryWarning: ExpiryWarning? = null,
 )

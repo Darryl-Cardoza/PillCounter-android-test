@@ -27,6 +27,9 @@ import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.tourguide.TutorialData
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.preference.PreferenceHelper
+import com.dispensesure.retail.feature.expiry.domain.ExpiryCard
+import com.dispensesure.retail.feature.expiry.domain.ExpiryFlow
+import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
 import com.dispensesure.retail.feature.stockCount.data.StockCountRepository
 import com.dispensesure.retail.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,6 +60,7 @@ class LooseCountViewModel @Inject constructor(
     engineFactory: PillCountingEngine.Factory,
     private val regionProvider: RegionProvider,
     private val auditLogger: AuditLogger,
+    private val expiryGate: ExpiryGate,
 ) : ViewModel() {
 
     private val logger = AppLogger("LooseCountVM")
@@ -97,6 +101,9 @@ class LooseCountViewModel @Inject constructor(
     // ADD photo saves still running. Proceed → Yes waits for them so every ADD is in the total.
     private val pendingAddSaves = mutableListOf<Job>()
 
+    // The container scan an expiry popup is holding until Proceed.
+    private var pendingContainer: Pair<DrugMasterEntity, DecodedScan>? = null
+
     init {
         engine.resetGloves()
         viewModelScope.launch { engine.events.collect { engineEvent -> onEngineEvent(engineEvent) } }
@@ -131,6 +138,8 @@ class LooseCountViewModel @Inject constructor(
             LooseCountAction.CameraReady -> engine.start()
             is LooseCountAction.FrameArrived -> engine.onFrame(action.image)
             is LooseCountAction.FilteredPillsDrawn -> engine.onFilteredPills(action.filteredPills)
+            LooseCountAction.ExpiryRejected -> onExpiryRejected()
+            LooseCountAction.ExpiryProceeded -> onExpiryProceeded()
         }
     }
 
@@ -139,6 +148,7 @@ class LooseCountViewModel @Inject constructor(
     private fun onContainerScanned(rawValue: String) {
         val state = _uiState.value
         if (state.stage != LooseCountStage.SCAN_CONTAINER || state.isResolvingContainer) return
+        if (state.expiryWarning != null) return
         // An Rx label ({RXNO}|{NDCNO}|…) is never a container barcode.
         if (rawValue.contains('|')) {
             rejectContainer(R.string.scan_correct_label)
@@ -174,8 +184,39 @@ class LooseCountViewModel @Inject constructor(
                 rejectContainer(R.string.batch_stock_count_ndc_not_in_request, scannedDrug?.ndc ?: scannedCode)
             // Same toast as the sealed-bottle scan: "Invalid NDC/DIN <code>".
             scannedDrug == null -> rejectContainer(R.string.batch_stock_count_drug_not_found, scannedCode)
-            else -> startCounting(scannedDrug, decodedScan)
+            else -> holdOrStartCounting(scannedDrug, decodedScan)
         }
+    }
+
+    // Expiry advisory first; with no warning counting starts straight away.
+    private fun holdOrStartCounting(scannedDrug: DrugMasterEntity, decodedScan: DecodedScan) {
+        val warning = expiryGate.check(
+            bottleExpiry = decodedScan.expiry,
+            dosageStartDate = null,
+            dosageEndDate = null,
+            flow = ExpiryFlow.INVENTORY,
+            card = ExpiryCard(scannedDrug.drugName, scannedDrug.ndc, decodedScan.lot, null),
+        )
+        if (warning == null) {
+            startCounting(scannedDrug, decodedScan)
+            return
+        }
+        pendingContainer = scannedDrug to decodedScan
+        _uiState.update { it.copy(expiryWarning = warning) }
+    }
+
+    private fun onExpiryProceeded() {
+        val (scannedDrug, decodedScan) = pendingContainer ?: return
+        pendingContainer = null
+        _uiState.update { it.copy(expiryWarning = null) }
+        startCounting(scannedDrug, decodedScan)
+    }
+
+    private fun onExpiryRejected() {
+        if (_uiState.value.expiryWarning == null) return
+        pendingContainer = null
+        _uiState.update { it.copy(expiryWarning = null) }
+        _effects.trySend(LooseCountEffect.ExpiryRejected)
     }
 
     private fun rejectContainer(@StringRes toastText: Int?, formatArg: String? = null) {

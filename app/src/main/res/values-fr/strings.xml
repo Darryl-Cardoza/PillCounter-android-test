@@ -725,4 +725,25 @@
     <string name="phi_freq_once_monthly">Une fois par mois</string>
     <string name="phi_freq_as_needed">Au besoin</string>
     <string name="phi_freq_immediately">Immédiatement</string>
+
+    <!-- Bottle expiry warning -->
+    <string name="expiry_warning_expired_title">Flacon expiré</string>
+    <string name="expiry_warning_expired_body">Ce flacon a expiré et ne peut pas être utilisé pour la dispensation.</string>
+    <string name="expiry_warning_before_dosage_title">Le flacon expire avant la fin de l\'ordonnance</string>
+    <string name="expiry_warning_before_dosage_body">Ce flacon expirera avant la fin de la période de traitement prescrite.</string>
+    <string name="expiry_warning_near_title">Flacon bientôt expiré</string>
+    <string name="expiry_warning_near_body">Ce flacon approche de sa date d\'expiration.</string>
+    <string name="expiry_warning_today_title">Le flacon expire aujourd\'hui</string>
+    <string name="expiry_warning_today_body">Ce flacon expire aujourd\'hui.</string>
+    <string name="expiry_warning_inventory_expired_title">Flacon expiré détecté</string>
+    <string name="expiry_warning_inventory_expired_body">Ce flacon a expiré. Vous pouvez quand même l\'ajouter à l\'inventaire si nécessaire.</string>
+    <string name="expiry_warning_scan_another">Scanner un autre flacon</string>
+    <string name="expiry_warning_proceed_anyway">Continuer quand même</string>
+    <string name="expiry_warning_proceed">Continuer</string>
+    <string name="expiry_warning_days_early">Expire %d jours trop tôt</string>
+    <string name="expiry_warning_days_remaining">%d jours restants</string>
+    <string name="expiry_warning_prescribed_range">PÉRIODE PRESCRITE</string>
+    <string name="expiry_warning_bottle_expiry">EXPIRATION DU FLACON</string>
+    <string name="expiry_warning_lot">Lot</string>
+    <string name="expiry_warning_rx">Rx</string>
 </resources>

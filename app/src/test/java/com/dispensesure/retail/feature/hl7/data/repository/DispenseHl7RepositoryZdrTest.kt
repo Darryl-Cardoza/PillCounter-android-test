@@ -40,6 +40,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -201,9 +202,11 @@ class DispenseHl7RepositoryZdrTest {
         priority: String = "R",    // R=Medium, S=High, T=Low
         refillsAllowed: String = "5",
         flowType: String = "D",
+        dosageStart: String = "",   // ZDR-23
+        dosageEnd: String = "",     // ZDR-24
     ) = parseHl7Message(
         "${mshSegment("RDE", "O11", controlId)}\r" +
-            "ZDR|$flowType|1.0|$controlId|$action|$ndc^$drugName|NDC|DOE^JANE|19850315|555-0123|PAT-001|SMITH^ROBERT|NPI1234|AB1234|$rxNumber|$orderId|$quantity|$fillNumber|$priority|$refillsAllowed|A||TAB|||"
+            "ZDR|$flowType|1.0|$controlId|$action|$ndc^$drugName|NDC|DOE^JANE|19850315|555-0123|PAT-001|SMITH^ROBERT|NPI1234|AB1234|$rxNumber|$orderId|$quantity|$fillNumber|$priority|$refillsAllowed|A||TAB|$dosageStart|$dosageEnd|"
     )
 
     private fun zdrMsgMultiDrug(
@@ -342,6 +345,44 @@ class DispenseHl7RepositoryZdrTest {
         coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(55L, any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
+    @Test
+    fun `native NW stores the ZDR dosage window`() = runTest(testDispatcher) {
+        coEvery { drugMasterDao.getDrugByNdc("00527-8113-37", any()) } returns drug()
+        val slot = slot<DispenseTxnEntity>()
+        coEvery { dispenseTxnDao.upsertPreservingId(capture(slot)) } returns 200L
+
+        createRepo().zdrOrder(zdrMsg(dosageStart = "20260201", dosageEnd = "20260221"))
+
+        assertEquals("20260201", slot.captured.dosageStartDate)
+        assertEquals("20260221", slot.captured.dosageEndDate)
+    }
+
+    @Test
+    fun `native NW with end before start stores no window`() = runTest(testDispatcher) {
+        coEvery { drugMasterDao.getDrugByNdc("00527-8113-37", any()) } returns drug()
+        val slot = slot<DispenseTxnEntity>()
+        coEvery { dispenseTxnDao.upsertPreservingId(capture(slot)) } returns 200L
+
+        createRepo().zdrOrder(zdrMsg(dosageStart = "20260221", dosageEnd = "20260201"))
+
+        assertNull(slot.captured.dosageStartDate)
+        assertNull(slot.captured.dosageEndDate)
+    }
+
+    @Test
+    fun `native NW updating an open txn passes the dosage window`() = runTest(testDispatcher) {
+        coEvery { drugMasterDao.getDrugByNdc("00527-8113-37", any()) } returns drug()
+        val open = DispenseTxnEntity(txnId = 55L, status = CountStatus.PARTIAL, rxNo = "RX-001", refillNo = "1")
+        coEvery { dispenseTxnDao.getByTransactionOrderId("ORDER-001") } returns open
+        coEvery { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Unit
+
+        createRepo().zdrOrder(zdrMsg(dosageStart = "20260201", dosageEnd = "20260221"))
+
+        coVerify(exactly = 1) {
+            dispenseTxnDao.updateFromHl7Edit(55L, any(), any(), any(), any(), any(), any(), any(), any(), "20260201", "20260221")
+        }
+    }
+
     // ════════════════════ RF — refill ════════════════════
 
     @Test
@@ -447,6 +488,34 @@ class DispenseHl7RepositoryZdrTest {
 
         assertTrue(result)
         coVerify(exactly = 1) { dispenseTxnDao.updateFromHl7Edit(88L, any(), any(), any(), any(), any(), any(), null, any()) }
+    }
+
+    @Test
+    fun `native XO with dates replaces the window`() = runTest(testDispatcher) {
+        coEvery { drugMasterDao.getDrugByNdc("00527-8113-37", any()) } returns drug()
+        coEvery { dispenseTxnDao.getByTransactionOrderId("ORDER-001") } returns
+            DispenseTxnEntity(txnId = 88L, status = CountStatus.PARTIAL, rxNo = "RX-001", refillNo = "1")
+        coEvery { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Unit
+
+        createRepo().zdrChangeOrder(zdrMsg(action = "XO", dosageStart = "20260301", dosageEnd = "20260331"))
+
+        coVerify(exactly = 1) {
+            dispenseTxnDao.updateFromHl7Edit(88L, any(), any(), any(), any(), any(), any(), any(), any(), "20260301", "20260331")
+        }
+    }
+
+    @Test
+    fun `native XO without dates keeps the window`() = runTest(testDispatcher) {
+        coEvery { drugMasterDao.getDrugByNdc("00527-8113-37", any()) } returns drug()
+        coEvery { dispenseTxnDao.getByTransactionOrderId("ORDER-001") } returns
+            DispenseTxnEntity(txnId = 88L, status = CountStatus.PARTIAL, rxNo = "RX-001", refillNo = "1")
+        coEvery { dispenseTxnDao.updateFromHl7Edit(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Unit
+
+        createRepo().zdrChangeOrder(zdrMsg(action = "XO"))
+
+        coVerify(exactly = 1) {
+            dispenseTxnDao.updateFromHl7Edit(88L, any(), any(), any(), any(), any(), any(), any(), any(), isNull(), isNull())
+        }
     }
 
     @Test

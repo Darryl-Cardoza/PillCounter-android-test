@@ -78,6 +78,28 @@ class Hl7ParserTest {
     }
 
     @Test
+    fun `NW with TQ1 dates maps the dosage window`() {
+        val g = parser.map(parse(NW_RAW + "TQ1|1||||||20260201|20260221\r")).getOrThrow().single()
+        assertEquals("20260201", g.dosageStartDate)
+        assertEquals("20260221", g.dosageEndDate)
+    }
+
+    @Test
+    fun `NW without TQ1 falls back to ORC-7`() {
+        val raw = NW_RAW.replace("ORC|NW|ORD-001|RX-001\r", "ORC|NW|ORD-001|RX-001||||^^^20260201^20260221\r")
+        val g = parser.map(parse(raw)).getOrThrow().single()
+        assertEquals("20260201", g.dosageStartDate)
+        assertEquals("20260221", g.dosageEndDate)
+    }
+
+    @Test
+    fun `NW with only a start date has no window`() {
+        val g = parser.map(parse(NW_RAW + "TQ1|1||||||20260201|\r")).getOrThrow().single()
+        assertNull(g.dosageStartDate)
+        assertNull(g.dosageEndDate)
+    }
+
+    @Test
     fun `map multiple ORCs with RXE each returns one OrderGroup per ORC`() {
         val raw = buildString {
             append("MSH|^~\\&|PMS|FAC|APP|STORE|20240101120000||RDE^O11|CTRL-2|P|2.5\r")

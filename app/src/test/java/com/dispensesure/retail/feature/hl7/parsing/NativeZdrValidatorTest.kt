@@ -15,7 +15,7 @@ class NativeZdrValidatorTest {
 
     private val parser = HL7Parser.Builder().build()
 
-    /** Builds a raw message; ZDR positions: 1 flow, 2 layout, 3 reqId, 4 action, 5 drugs, 6 codeType, 14 rx, 16 qty, 19 refills. */
+    /** Builds a raw message; ZDR positions: 1 flow, 2 layout, 3 reqId, 4 action, 5 drugs, 6 codeType, 14 rx, 16 qty, 19 refills, 23/24 dosage dates. */
     private fun message(
         flow: String = "D",
         layout: String = "1.0",
@@ -29,10 +29,13 @@ class NativeZdrValidatorTest {
         qty: String = "30",
         refillsAllowed: String = "",
         extraZdr: Int = 0,
+        dosageStart: String = "",
+        dosageEnd: String = "",
     ): HL7Message {
         val zdr = listOf(
             "ZDR", flow, layout, requestMessageId, action, drugs.joinToString("~") { "$it^DRUG" }, codeType,
             "DOE^JANE", "", "", "PAT", "", "", "AB", rx, "ORD-1", qty, "1", "R", refillsAllowed,
+            "", "", "", dosageStart, dosageEnd,
         ).joinToString("|")
         val raw = "MSH|^~\\&|PMS|FAC|APP|STORE|$mshDateTime||RDE^O11|$mshControlId|P|2.3.1\r" +
             List(1 + extraZdr) { zdr }.joinToString("\r")
@@ -60,11 +63,13 @@ class NativeZdrValidatorTest {
         qty: String = "30",
         refillsAllowed: String = "",
         extraZdr: Int = 0,
+        dosageStart: String = "",
+        dosageEnd: String = "",
         existing: DispenseTxnEntity? = null,
         fillCount: Int = 0,
         region: Region = Region.US,
     ) = NativeZdrValidator.validate(
-        message(flow, layout, requestMessageId, mshControlId, mshDateTime, action, drugs, codeType, rx, qty, refillsAllowed, extraZdr),
+        message(flow, layout, requestMessageId, mshControlId, mshDateTime, action, drugs, codeType, rx, qty, refillsAllowed, extraZdr, dosageStart, dosageEnd),
         existing, fillCount, region,
     )
 
@@ -76,6 +81,25 @@ class NativeZdrValidatorTest {
         assertEquals("NDC", z.drugCodeType)
         assertEquals("RF", z.orderAction)
     }
+
+    @Test fun `fixture parses the dosage dates at ZDR-23 and ZDR-24`() {
+        val z = message(dosageStart = "20260201", dosageEnd = "20260221").segment<ZDRSegment>("ZDR")!!
+        assertEquals("20260201", z.dosageStartDate)
+        assertEquals("20260221", z.dosageEndDate)
+    }
+
+    @Test fun `a malformed dosage start date is rejected`() =
+        assertEquals(NativeRejectReason.INVALID_DOSAGE_DATE, validate(dosageStart = "2026021"))
+
+    @Test fun `a dosage end date with an invalid month is rejected`() =
+        assertEquals(NativeRejectReason.INVALID_DOSAGE_DATE, validate(dosageEnd = "20261301"))
+
+    @Test fun `a dosage end before its start is rejected`() =
+        assertEquals(NativeRejectReason.DOSAGE_END_BEFORE_START, validate(dosageStart = "20260221", dosageEnd = "20260201"))
+
+    @Test fun `blank dosage dates are accepted`() = assertNull(validate())
+
+    @Test fun `a valid dosage start alone is accepted`() = assertNull(validate(dosageStart = "20260201"))
 
     @Test fun `a dispense ZDR carrying two drugs is rejected`() =
         assertEquals(

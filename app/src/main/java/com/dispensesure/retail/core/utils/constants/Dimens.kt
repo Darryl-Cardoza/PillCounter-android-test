@@ -36,6 +36,12 @@ data class Dimens(
     val historyTabSpacing: Dp = 16.dp,
     val historyTabLabelGap: Dp = 4.dp,
     val historyTabRuleHeight: Dp = 2.dp,
+    // Warning popup (expiry): width cap, padding, icon circle, and the gap between its parts.
+    val warningDialogMaxWidth: Dp = 360.dp,
+    val warningDialogHorizontalPadding: Dp = 16.dp,
+    val warningDialogVerticalPadding: Dp = 16.dp,
+    val warningIconSize: Dp = 44.dp,
+    val warningGap: Dp = 12.dp,
 )
 
 val phoneDimens = Dimens()
@@ -66,6 +72,11 @@ val tabletDimens = Dimens(
     profileTextFieldHeight = 70.dp,
     cameraActionIconSize = 64.dp,
     cameraButtonSize = 96.dp,
+    warningDialogMaxWidth = 560.dp,
+    warningDialogHorizontalPadding = 24.dp,
+    warningDialogVerticalPadding = 20.dp,
+    warningIconSize = 52.dp,
+    warningGap = 16.dp,
 )
 
 val LocalDimens = staticCompositionLocalOf { phoneDimens }

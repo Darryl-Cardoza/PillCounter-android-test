@@ -364,6 +364,26 @@ class PreferenceHelperTest {
         assertEquals(0, helper.getHistoryRetention())
     }
 
+    // ─────────────────────────── DRUG EXPIRY WARNING DAYS ───────────────────────────
+
+    @Test
+    fun `getDrugExpiryWarningDays defaults to ninety days`() {
+        assertEquals(90, helper.getDrugExpiryWarningDays())
+    }
+
+    @Test
+    fun `setDrugExpiryWarningDays then get returns the value`() {
+        helper.setDrugExpiryWarningDays(30)
+        assertEquals(30, helper.getDrugExpiryWarningDays())
+    }
+
+    @Test
+    fun `resetDrugExpiryWarningDays goes back to ninety`() {
+        helper.setDrugExpiryWarningDays(30)
+        helper.resetDrugExpiryWarningDays()
+        assertEquals(90, helper.getDrugExpiryWarningDays())
+    }
+
     // ─────────────────────────── NSD / HL7 SETTINGS ───────────────────────────
 
     @Test

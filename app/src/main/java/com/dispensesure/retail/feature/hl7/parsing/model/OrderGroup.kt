@@ -31,6 +31,8 @@ data class OrderGroup(
     val sigDirections: String? = null,     // RXE-7 provider admin instructions
     val frequencyCode: String? = null,     // TQ1-3 repeat pattern (preferred) / RXE-1 component 2
     val refillsRemaining: Int? = null,     // RXE-14 or RXE-16 pending refills
+    val dosageStartDate: String? = null,   // TQ1-7, else ORC-7.4 (yyyyMMdd); both or neither
+    val dosageEndDate: String? = null,     // TQ1-8, else ORC-7.5 (yyyyMMdd)
     // PHI fields — stored only when isPhiEnabled = true
     val patientFamilyName: String? = null, // PID-5.1
     val patientGivenName: String? = null,  // PID-5.2
