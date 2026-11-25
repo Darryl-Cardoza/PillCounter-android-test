@@ -281,22 +281,13 @@ fun StockCountHost(
         )
     }
 
-    // Expiry advisory for the scan being held. The camera stops reading while it is up;
-    // either button resumes it, the same way Clear / Add / row-tap do.
-    LaunchedEffect(expiryWarning) {
-        if (expiryWarning != null) analyzer.pause()
-    }
+    // Expiry advisory for the scan being held. The analyzer is not paused: the VM drops reads
+    // while it is up, and resume() would forget the bottle in view and re-show the popup.
     expiryWarning?.let { warning ->
         ExpiryWarningDialog(
             warning = warning,
-            onReject = {
-                stockCountViewModel.onExpiryReject()
-                analyzer.resume()
-            },
-            onProceed = {
-                stockCountViewModel.onExpiryProceed()
-                analyzer.resume()
-            },
+            onReject = stockCountViewModel::onExpiryReject,
+            onProceed = stockCountViewModel::onExpiryProceed,
         )
     }
 

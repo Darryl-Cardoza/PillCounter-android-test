@@ -1076,6 +1076,24 @@ class DispenseFlowViewModelTest {
     }
 
     @Test
+    fun `reject keeps the order's image, strength and form on the details bar`() = runTest {
+        val viewModel = containerStepViewModel(
+            orderedDrug = drug(drugImagePath = "/images/aspirin.webp", strength = "10 mg", dosageForm = "Tablet"),
+        )
+        scanContainer(viewModel, ContainerOutcome.SavedMatch(drug()), expiredBottle)
+
+        viewModel.onAction(DispenseFlowAction.ExpiryRejected)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("/images/aspirin.webp", state.drugImage)
+        assertEquals("10 mg", state.ndcStrength)
+        assertEquals("Tablet", state.ndcDosageForm)
+        assertNull(state.ndcPackageQty)
+        assertNull(state.ndcDrugType)
+    }
+
+    @Test
     fun `substitute shows the expiry warning before the equivalence dialog`() = runTest {
         val viewModel = containerStepViewModel()
         scanContainer(viewModel, ContainerOutcome.Substitute(drug(ndc = "SUBNDC", drugName = "Generic"), SERVER_IMAGE_URL), firstBottle.copy(expirationDate = "02-10-2026"))

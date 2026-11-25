@@ -697,8 +697,17 @@ class DispenseFlowViewModel @Inject constructor(
         val warning = _uiState.value.expiryWarning ?: return
         expiryGate.onRejected(warning)
         pendingExpiryStep = null
-        dismissNdcEquivalenceDialog()
-        _uiState.update { it.copy(expiryWarning = null, pendingFirstBottle = null) }
+        // Only the scan fields clear; the order's image, strength and form stay on the details bar.
+        _uiState.update {
+            it.copy(
+                expiryWarning = null,
+                pendingFirstBottle = null,
+                ndcScannedValue = "",
+                ndcDrugName = "",
+                ndcPackageQty = null,
+                ndcDrugType = null,
+            )
+        }
         rejectScan(toastText = null, pauseScanning = true)
     }
 

@@ -159,14 +159,6 @@ class StockCountViewModel @Inject constructor(
      */
     private var counterPersistJob: Job? = null
 
-    /**
-     * Internal flag retained for VM-side bookkeeping. No longer exposed —
-     * the screen now gates the analyzer on `activeNdc` directly which is
-     * more deterministic than mirroring a separate flag through a
-     * LaunchedEffect.
-     */
-    private val _scannerPaused = MutableStateFlow(false)
-
     /** Expiry popup for the scan being held; the scan applies on Proceed and is dropped on Cancel. */
     private val _expiryWarning = MutableStateFlow<ExpiryWarning?>(null)
     val expiryWarning: StateFlow<ExpiryWarning?> = _expiryWarning.asStateFlow()
@@ -379,7 +371,6 @@ class StockCountViewModel @Inject constructor(
             return
         }
         logger.d("INV_SCAN onBarcodeDetected raw='$rawValue' bypassCooldown=$bypassCooldown currentActive=${_activeNdc.value?.ndc}")
-        _scannerPaused.value = true
         viewModelScope.launch {
             try {
                 logger.i(
@@ -415,7 +406,6 @@ class StockCountViewModel @Inject constructor(
                     } else {
                         logger.w("INV_SCAN invalid label: gtin14=$gtin14 rawValue=$rawValue")
                         _errorMessage.value = LocalizedError(R.string.batch_stock_count_invalid_label)
-                        _scannerPaused.value = false
                         return@launch
                     }
                 }
@@ -429,7 +419,6 @@ class StockCountViewModel @Inject constructor(
                     else -> {
                         logger.w("INV_SCAN drug not resolved for scanKey=$scanKey → $lookup")
                         _errorMessage.value = LocalizedError(R.string.batch_stock_count_drug_not_found, scanKey)
-                        _scannerPaused.value = false
                         return@launch
                     }
                 }
@@ -445,7 +434,6 @@ class StockCountViewModel @Inject constructor(
                     logger.w("INV_SCAN ndc=${drug.ndc} not in PMS request $allowed — rejecting scan")
                     _errorMessage.value =
                         LocalizedError(R.string.batch_stock_count_ndc_not_in_request, drug.ndc)
-                    _scannerPaused.value = false
                     return@launch
                 }
 
@@ -455,7 +443,6 @@ class StockCountViewModel @Inject constructor(
                     val sinceLast = System.currentTimeMillis() - lastSameNdcIncrementAtMs
                     if (sinceLast < SAME_NDC_COOLDOWN_MS) {
                         logger.d("INV_SCAN same-NDC rescan IGNORED (cooldown sinceLast=${sinceLast}ms)")
-                        _scannerPaused.value = false
                         return@launch
                     }
                 }
@@ -477,7 +464,6 @@ class StockCountViewModel @Inject constructor(
             } catch (e: Exception) {
                 logger.e("INV_SCAN onBarcodeDetected failed", e, event = LogEvent.INVENTORY_SCAN_FAILED)
                 _errorMessage.value = LocalizedError(R.string.batch_stock_count_scan_failed)
-                _scannerPaused.value = false
             }
         }
     }
@@ -493,7 +479,6 @@ class StockCountViewModel @Inject constructor(
             } catch (e: Exception) {
                 logger.e("INV_SCAN onBarcodeDetected failed", e, event = LogEvent.INVENTORY_SCAN_FAILED)
                 _errorMessage.value = LocalizedError(R.string.batch_stock_count_scan_failed)
-                _scannerPaused.value = false
             }
         }
     }
@@ -502,7 +487,6 @@ class StockCountViewModel @Inject constructor(
     fun onExpiryReject() {
         pendingSealedScan = null
         _expiryWarning.value = null
-        _scannerPaused.value = false
     }
 
     // A scan past every check: create the batch if needed, auto-commit the previous NDC, persist this one.
@@ -569,7 +553,6 @@ class StockCountViewModel @Inject constructor(
             val newBatchId = ensureBatchCreated()
             if (newBatchId == 0L) {
                 _errorMessage.value = LocalizedError(R.string.batch_stock_count_no_active_batch)
-                _scannerPaused.value = false
                 return false
             }
         }
@@ -721,7 +704,6 @@ class StockCountViewModel @Inject constructor(
         counterPersistJob?.cancel()
         _activeNdc.value = null
         lastSameNdcIncrementAtMs = 0L
-        _scannerPaused.value = false
     }
 
     /**
@@ -893,7 +875,6 @@ class StockCountViewModel @Inject constructor(
                 persistActive(active)
             } finally {
                 _activeNdc.value = null
-                _scannerPaused.value = false
                 logger.d("INV_SCAN onAdd DONE — activeNdc cleared")
             }
         })

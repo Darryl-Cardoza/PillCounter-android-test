@@ -727,23 +727,23 @@
     <string name="phi_freq_immediately">Inmediatamente</string>
 
     <!-- Bottle expiry warning -->
-    <string name="expiry_warning_expired_title">Bottle Expired</string>
-    <string name="expiry_warning_expired_body">This bottle has expired and cannot be used for dispensing.</string>
-    <string name="expiry_warning_before_dosage_title">Bottle Expires Before Prescription End</string>
-    <string name="expiry_warning_before_dosage_body">This bottle will expire before the prescription dosage period ends.</string>
-    <string name="expiry_warning_near_title">Bottle Expiring Soon</string>
-    <string name="expiry_warning_near_body">This bottle is nearing its expiry date.</string>
-    <string name="expiry_warning_today_title">Bottle Expires Today</string>
-    <string name="expiry_warning_today_body">This bottle expires today.</string>
-    <string name="expiry_warning_inventory_expired_title">Expired Bottle Detected</string>
-    <string name="expiry_warning_inventory_expired_body">This bottle has expired. You may still add it to inventory if needed.</string>
-    <string name="expiry_warning_scan_another">Scan Another Bottle</string>
-    <string name="expiry_warning_proceed_anyway">Proceed Anyway</string>
-    <string name="expiry_warning_proceed">Proceed</string>
-    <string name="expiry_warning_days_early">Expires %d days early</string>
-    <string name="expiry_warning_days_remaining">%d days remaining</string>
-    <string name="expiry_warning_prescribed_range">PRESCRIBED DATE RANGE</string>
-    <string name="expiry_warning_bottle_expiry">BOTTLE EXPIRY</string>
+    <string name="expiry_warning_expired_title">Frasco caducado</string>
+    <string name="expiry_warning_expired_body">Este frasco ha caducado y no se puede usar para dispensar.</string>
+    <string name="expiry_warning_before_dosage_title">El frasco caduca antes del fin de la receta</string>
+    <string name="expiry_warning_before_dosage_body">Este frasco caducará antes de que termine el período de dosificación de la receta.</string>
+    <string name="expiry_warning_near_title">Frasco a punto de caducar</string>
+    <string name="expiry_warning_near_body">Este frasco está cerca de su fecha de caducidad.</string>
+    <string name="expiry_warning_today_title">El frasco caduca hoy</string>
+    <string name="expiry_warning_today_body">Este frasco caduca hoy.</string>
+    <string name="expiry_warning_inventory_expired_title">Frasco caducado detectado</string>
+    <string name="expiry_warning_inventory_expired_body">Este frasco ha caducado. Aún puede agregarlo al inventario si es necesario.</string>
+    <string name="expiry_warning_scan_another">Escanear otro frasco</string>
+    <string name="expiry_warning_proceed_anyway">Continuar de todos modos</string>
+    <string name="expiry_warning_proceed">Continuar</string>
+    <string name="expiry_warning_days_early">Caduca %d días antes</string>
+    <string name="expiry_warning_days_remaining">Quedan %d días</string>
+    <string name="expiry_warning_prescribed_range">PERÍODO DE LA RECETA</string>
+    <string name="expiry_warning_bottle_expiry">CADUCIDAD DEL FRASCO</string>
     <string name="expiry_warning_lot">Lote</string>
     <string name="expiry_warning_rx">Rx</string>
 </resources>
