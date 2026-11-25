@@ -697,7 +697,6 @@ class DispenseFlowViewModel @Inject constructor(
         val warning = _uiState.value.expiryWarning ?: return
         expiryGate.onRejected(warning)
         pendingExpiryStep = null
-        // Only the scan fields clear; the order's image, strength and form stay on the details bar.
         _uiState.update {
             it.copy(
                 expiryWarning = null,
@@ -709,6 +708,31 @@ class DispenseFlowViewModel @Inject constructor(
             )
         }
         rejectScan(toastText = null, pauseScanning = true)
+        restoreOrderDetails()
+    }
+
+    // A substitute scan wrote its own image, strength, form and hazard flag; put the order's back.
+    // A failed lookup keeps what is shown.
+    private fun restoreOrderDetails() {
+        val txnId = _uiState.value.txnId.takeIf { it != 0L } ?: return
+        viewModelScope.launch {
+            val drug = try {
+                dispenseFlowRepository.loadOrderedDrug(txnId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.e("Drug lookup after expiry reject failed", e, event = LogEvent.NDC_SCAN_FAILED)
+                null
+            } ?: return@launch
+            _uiState.update {
+                it.copy(
+                    drugImage = drug.drugImagePath.orEmpty(),
+                    ndcStrength = drug.strength,
+                    ndcDosageForm = drug.dosageForm,
+                    isHazardous = drug.isHazardous,
+                )
+            }
+        }
     }
 
     /**

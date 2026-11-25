@@ -1094,6 +1094,25 @@ class DispenseFlowViewModelTest {
     }
 
     @Test
+    fun `reject after a substitute puts back the order's image, strength, form and hazard flag`() = runTest {
+        val orderedDrug = drug(drugImagePath = "/images/aspirin.webp", strength = "10 mg", dosageForm = "Tablet")
+        val viewModel = containerStepViewModel(orderedDrug = orderedDrug)
+        coEvery { dispenseFlowRepository.loadOrderedDrug(7L) } returns orderedDrug
+        val generic = drug(ndc = "SUBNDC", strength = "20 mg", dosageForm = "Capsule", isHazardous = true)
+        scanContainer(viewModel, ContainerOutcome.Substitute(generic, SERVER_IMAGE_URL), expiredBottle)
+
+        viewModel.onAction(DispenseFlowAction.ExpiryRejected)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("/images/aspirin.webp", state.drugImage)
+        assertEquals("10 mg", state.ndcStrength)
+        assertEquals("Tablet", state.ndcDosageForm)
+        assertFalse(state.isHazardous)
+        assertEquals("", state.ndcScannedValue)
+    }
+
+    @Test
     fun `substitute shows the expiry warning before the equivalence dialog`() = runTest {
         val viewModel = containerStepViewModel()
         scanContainer(viewModel, ContainerOutcome.Substitute(drug(ndc = "SUBNDC", drugName = "Generic"), SERVER_IMAGE_URL), firstBottle.copy(expirationDate = "02-10-2026"))
