@@ -16,6 +16,7 @@ import com.dispensesure.retail.core.utils.common.PhotoInfo
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountEffect
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseStage
+import com.dispensesure.retail.feature.expiry.domain.ExpiryReason
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -221,10 +222,10 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
     private val firstBottle = DispenseBottle(lotNumber = "L1", expirationDate = "04-30-2028", serialNumber = "S1", txnId = 42L)
 
     /** Counting TARGET_VERIFICATION on NDC1, with a GS1 scan of NDC1 lot [lot]. */
-    private fun TestScope.countingWithScanOf(lot: String) {
+    private fun TestScope.countingWithScanOf(lot: String, expiry: String = "04-30-2028") {
         startCounting(dispenseTxn(ndc = "NDC1"))
         every { scanDecoder.decode(any(), any()) } returns DecodedScan(
-            isGs1 = true, gtin14 = BOTTLE_GTIN, lot = lot, expiry = "04-30-2028", serial = "S1",
+            isGs1 = true, gtin14 = BOTTLE_GTIN, lot = lot, expiry = expiry, serial = "S1",
         )
         coEvery { dispenseCountRepository.findLocalDrug(BOTTLE_GTIN) } returns DrugMasterEntity(drugId = 1L, ndc = "NDC1")
     }
@@ -368,6 +369,104 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
 
         assertTrue(viewModel.uiState.value.showAddBottleDialog)
         coVerify(exactly = 2) { dispenseCountRepository.loadBottles(42L) }
+    }
+
+    // ── Expiry gate on a mid-count bottle (today 2026-02-10) ──
+
+    /** Counting with a new lot-L2 bottle expiring on [expiry]; [counted] pills so far picks Add (>0) or Replace (0). */
+    private fun TestScope.countingWithNewBottleExpiring(expiry: String, counted: Int = 5) {
+        countingWithScanOf(lot = "L2", expiry = expiry)
+        coEvery { dispenseCountRepository.loadBottles(42L) } returns listOf(firstBottle)
+        coEvery { dispenseCountRepository.totalPillCount(42L) } returns counted
+    }
+
+    @Test
+    fun `expired rescan blocks and never shows add bottle`() = runTest {
+        countingWithNewBottleExpiring("02-09-2026")
+
+        viewModel.onAction(DispenseCountAction.BottleScanned("raw", null))
+        advanceUntilIdle()
+
+        val warning = viewModel.uiState.value.expiryWarning!!
+        assertTrue(warning.isBlocking)
+        assertEquals("NDC1", warning.card.drugCode)
+        assertEquals("L2", warning.card.lotNumber)
+        assertFalse(viewModel.uiState.value.showAddBottleDialog)
+    }
+
+    @Test
+    fun `proceed on a blocking rescan warning does nothing`() = runTest {
+        countingWithNewBottleExpiring("02-09-2026")
+        viewModel.onAction(DispenseCountAction.BottleScanned("raw", null))
+        advanceUntilIdle()
+
+        viewModel.onAction(DispenseCountAction.ExpiryProceeded)
+
+        assertTrue(viewModel.uiState.value.expiryWarning!!.isBlocking)
+        assertFalse(viewModel.uiState.value.showAddBottleDialog)
+    }
+
+    @Test
+    fun `proceed shows the add bottle dialog`() = runTest {
+        countingWithNewBottleExpiring("02-10-2026")
+        viewModel.onAction(DispenseCountAction.BottleScanned("raw", null))
+        advanceUntilIdle()
+        assertEquals(ExpiryReason.ExpiresToday, viewModel.uiState.value.expiryWarning?.reason)
+
+        viewModel.onAction(DispenseCountAction.ExpiryProceeded)
+        assertNull(viewModel.uiState.value.expiryWarning)
+        assertTrue(viewModel.uiState.value.showAddBottleDialog)
+
+        viewModel.onAction(DispenseCountAction.AddBottleConfirmed)
+        advanceUntilIdle()
+        coVerify { dispenseCountRepository.addBottle(42L, match { it.lotNumber == "L2" }) }
+    }
+
+    @Test
+    fun `proceed on a replace outcome shows the replace dialog`() = runTest {
+        countingWithNewBottleExpiring("02-10-2026", counted = 0)
+        viewModel.onAction(DispenseCountAction.BottleScanned("raw", null))
+        advanceUntilIdle()
+
+        viewModel.onAction(DispenseCountAction.ExpiryProceeded)
+
+        assertTrue(viewModel.uiState.value.showReplaceBottleDialog)
+        assertFalse(viewModel.uiState.value.showAddBottleDialog)
+    }
+
+    @Test
+    fun `reject keeps the count and releases the scan lock`() = runTest {
+        countingWithNewBottleExpiring("02-09-2026")
+        val effects = collectEffects()
+        viewModel.onAction(DispenseCountAction.BottleScanned("raw", null))
+        advanceUntilIdle()
+
+        viewModel.onAction(DispenseCountAction.ExpiryRejected)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.expiryWarning)
+        assertEquals(listOf(DispenseCountEffect.ScanCooldown), effects)
+        coVerify(exactly = 0) { dispenseCountRepository.addBottle(any(), any()) }
+        coVerify(exactly = 0) { dispenseCountRepository.replaceLastBottle(any(), any()) }
+        // Lock released: the next scan is handled again, and a stale Add confirm writes nothing.
+        viewModel.onAction(DispenseCountAction.AddBottleConfirmed)
+        viewModel.onAction(DispenseCountAction.BottleScanned("raw", null))
+        advanceUntilIdle()
+        coVerify(exactly = 2) { dispenseCountRepository.loadBottles(42L) }
+        coVerify(exactly = 0) { dispenseCountRepository.addBottle(any(), any()) }
+    }
+
+    @Test
+    fun `already scanned bottle is not re-checked`() = runTest {
+        countingWithScanOf(lot = "L1", expiry = "02-09-2026")
+        coEvery { dispenseCountRepository.loadBottles(42L) } returns listOf(firstBottle.copy(expirationDate = "02-09-2026"))
+        val effects = collectEffects()
+
+        viewModel.onAction(DispenseCountAction.BottleScanned("raw", null))
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.expiryWarning)
+        assertEquals(listOf(DispenseCountEffect.ShowToast(R.string.bottle_already_scanned)), effects)
     }
 
     @Test

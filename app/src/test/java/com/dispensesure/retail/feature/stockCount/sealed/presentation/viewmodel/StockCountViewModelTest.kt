@@ -30,6 +30,9 @@ import com.dispensesure.retail.core.scanning.logic.ScanDecoder
 import com.dispensesure.retail.core.utils.common.BarcodeDecoder
 import com.dispensesure.retail.core.faceAuth.data.OperatorName
 import com.dispensesure.retail.core.utils.preference.PreferenceHelper
+import com.dispensesure.retail.feature.expiry.domain.ExpiryFlow
+import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
+import com.dispensesure.retail.feature.expiry.domain.ExpiryReason
 import com.dispensesure.retail.feature.hl7.core.Hl7EventHandler
 import com.dispensesure.retail.feature.hl7.data.repository.StockHl7Repository
 import com.dispensesure.retail.feature.stockCount.sealed.domain.model.RecentBatchRow
@@ -59,7 +62,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StockCountViewModelTest {
@@ -145,6 +151,8 @@ class StockCountViewModelTest {
             auditLogger,
             mockk(relaxed = true),
             durationTracker,
+            // Today is 2026-02-10 for the expiry check.
+            ExpiryGate(preferenceHelper, mockk(relaxed = true), Clock.fixed(Instant.parse("2026-02-10T12:00:00Z"), ZoneOffset.UTC)),
         )
     }
 
@@ -687,6 +695,214 @@ class StockCountViewModelTest {
         advanceUntilIdle()
 
         assertEquals(2, vm.uiState.value.activeNdc?.bottles)
+        job.cancel()
+    }
+
+    // ─────────────────────────  onBarcodeDetected — expiry advisory (today 2026-02-10)  ─────────────────────────
+
+    private val expiredOn = LocalDate.of(2026, 2, 9)
+
+    /** A GS1 scan of drug 10 / NDC 00093-0058 whose expiry is [expiry]. */
+    private fun stubScanExpiring(expiry: LocalDate) {
+        stubGs1Decode(barcodeData(expiry = expiry))
+        coEvery { drugMasterDao.getDrugByGtin(any(), any()) } returns drug()
+        coEvery { drugMasterDao.getDrugIdByNdc(any(), any()) } returns 10L
+        coEvery { stockTxnDao.findByDrugInBatch(any(), any()) } returns null
+    }
+
+    @Test
+    fun `expired bottle shows a warning and writes nothing`() = runTest(testDispatcher) {
+        stubScanExpiring(expiredOn)
+        val vm = createViewModel(batchId = 7L)
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+
+        val warning = vm.expiryWarning.value!!
+        assertEquals(ExpiryReason.Expired, warning.reason)
+        assertEquals(ExpiryFlow.INVENTORY, warning.flow)
+        assertFalse(warning.isBlocking)
+        assertEquals("LOT1", warning.card.lotNumber)
+        assertNull(vm.uiState.value.activeNdc)
+        coVerify(exactly = 0) { stockBottleInfoDao.insert(any<StockBottleInfoEntity>()) }
+        coVerify(exactly = 0) { stockTxnDao.insertIgnore(any()) }
+        job.cancel()
+    }
+
+    @Test
+    fun `cancel on the first scan of a session creates no batch`() = runTest(testDispatcher) {
+        stubScanExpiring(expiredOn)
+        val vm = createViewModel(batchId = 0L, bucketId = "BK")
+        advanceUntilIdle()
+
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+        vm.onExpiryReject()
+        advanceUntilIdle()
+
+        assertNull(vm.expiryWarning.value)
+        coVerify(exactly = 0) { stockBatchDao.insert(any()) }
+        coVerify(exactly = 0) { stockBottleInfoDao.insert(any<StockBottleInfoEntity>()) }
+    }
+
+    @Test
+    fun `proceed persists exactly like a normal scan`() = runTest(testDispatcher) {
+        stubScanExpiring(expiredOn)
+        coEvery { stockBatchDao.insert(any()) } returns 99L
+        val vm = createViewModel(batchId = 0L, bucketId = "BK")
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+        vm.onExpiryProceed()
+        advanceUntilIdle()
+
+        assertNull(vm.expiryWarning.value)
+        assertEquals("00093-0058", vm.uiState.value.activeNdc?.ndc)
+        assertEquals("02-09-2026", vm.uiState.value.activeNdc?.expiry)
+        assertEquals(1, vm.uiState.value.activeNdc?.bottles)
+        coVerify(exactly = 1) { stockBatchDao.insert(any()) }
+        coVerify(exactly = 1) { stockBottleInfoDao.insert(any<StockBottleInfoEntity>()) }
+        job.cancel()
+    }
+
+    @Test
+    fun `cancel keeps the previous active NDC`() = runTest(testDispatcher) {
+        every { barcodeDecoder.isGs1Barcode(any()) } returns true
+        every { barcodeDecoder.decode("first") } returns barcodeData(gtin = "G1")
+        every { barcodeDecoder.decode("second") } returns barcodeData(gtin = "G2", expiry = expiredOn)
+        every { barcodeDecoder.toGtin14("G1") } returns "00000000000001"
+        every { barcodeDecoder.toGtin14("00000000000001") } returns "00000000000001"
+        every { barcodeDecoder.toGtin14("G2") } returns "00000000000002"
+        every { barcodeDecoder.toGtin14("00000000000002") } returns "00000000000002"
+        coEvery { drugMasterDao.getDrugByGtin("00000000000001", Region.US) } returns drug(drugId = 10L, ndc = "NDC-1")
+        coEvery { drugMasterDao.getDrugByGtin("00000000000002", Region.US) } returns drug(drugId = 20L, ndc = "NDC-2")
+        coEvery { drugMasterDao.getDrugIdByNdc(any(), any()) } returns 10L
+        coEvery { stockTxnDao.findByDrugInBatch(any(), any()) } returns null
+        val vm = createViewModel(batchId = 7L)
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.onBarcodeDetected("first")
+        advanceUntilIdle()
+        vm.onBarcodeDetected("second")
+        advanceUntilIdle()
+        vm.onExpiryReject()
+        advanceUntilIdle()
+
+        assertEquals("NDC-1", vm.uiState.value.activeNdc?.ndc)
+        // Only the first scan's line: NDC-1 was not auto-committed again and NDC-2 never written.
+        coVerify(exactly = 1) { stockBottleInfoDao.insert(any<StockBottleInfoEntity>()) }
+        job.cancel()
+    }
+
+    @Test
+    fun `proceed with another NDC active auto-commits it and activates the new one`() = runTest(testDispatcher) {
+        every { barcodeDecoder.isGs1Barcode(any()) } returns true
+        every { barcodeDecoder.decode("first") } returns barcodeData(gtin = "G1")
+        every { barcodeDecoder.decode("second") } returns barcodeData(gtin = "G2", expiry = expiredOn)
+        every { barcodeDecoder.toGtin14("G1") } returns "00000000000001"
+        every { barcodeDecoder.toGtin14("00000000000001") } returns "00000000000001"
+        every { barcodeDecoder.toGtin14("G2") } returns "00000000000002"
+        every { barcodeDecoder.toGtin14("00000000000002") } returns "00000000000002"
+        coEvery { drugMasterDao.getDrugByGtin("00000000000001", Region.US) } returns drug(drugId = 10L, ndc = "NDC-1")
+        coEvery { drugMasterDao.getDrugByGtin("00000000000002", Region.US) } returns drug(drugId = 20L, ndc = "NDC-2")
+        coEvery { drugMasterDao.getDrugIdByNdc(any(), any()) } returns 10L
+        coEvery { stockTxnDao.findByDrugInBatch(any(), any()) } returns null
+        val vm = createViewModel(batchId = 7L)
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.onBarcodeDetected("first")
+        advanceUntilIdle()
+        vm.onBarcodeDetected("second")
+        advanceUntilIdle()
+        vm.onExpiryProceed()
+        advanceUntilIdle()
+
+        assertEquals("NDC-2", vm.uiState.value.activeNdc?.ndc)
+        assertEquals(1, vm.uiState.value.activeNdc?.bottles)
+        // The DAO mock finds no existing line, so NDC-1's auto-commit shows up as a second insert of its line.
+        coVerify(exactly = 2) { stockBottleInfoDao.insert(match<StockBottleInfoEntity> { it.expNo == "01-15-2030" }) }
+        coVerify(exactly = 1) { stockBottleInfoDao.insert(match<StockBottleInfoEntity> { it.expNo == "02-09-2026" }) }
+        job.cancel()
+    }
+
+    @Test
+    fun `same NDC re-scan is checked every time`() = runTest(testDispatcher) {
+        stubScanExpiring(expiredOn)
+        val vm = createViewModel(batchId = 7L)
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+        vm.onBtBarcodeDetected("raw")
+        advanceUntilIdle()
+        vm.onExpiryProceed()
+        advanceUntilIdle()
+
+        vm.onBtBarcodeDetected("raw")
+        advanceUntilIdle()
+
+        assertNotNull(vm.expiryWarning.value)
+        vm.onExpiryProceed()
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.activeNdc?.bottles)
+        job.cancel()
+    }
+
+    @Test
+    fun `a read dropped by the cooldown never shows the warning`() = runTest(testDispatcher) {
+        stubScanExpiring(expiredOn)
+        val vm = createViewModel(batchId = 7L)
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+        vm.onExpiryProceed()
+        advanceUntilIdle()
+
+        // Same camera read inside the same-NDC cooldown.
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+
+        assertNull(vm.expiryWarning.value)
+        assertEquals(1, vm.uiState.value.activeNdc?.bottles)
+        job.cancel()
+    }
+
+    @Test
+    fun `scans are ignored while an expiry warning is pending`() = runTest(testDispatcher) {
+        stubScanExpiring(expiredOn)
+        every { barcodeDecoder.decode("other") } returns barcodeData(gtin = "G9")
+        val vm = createViewModel(batchId = 7L)
+        advanceUntilIdle()
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+        val pending = vm.expiryWarning.value
+
+        vm.onBarcodeDetected("other")
+        vm.onBtBarcodeDetected("other")
+        advanceUntilIdle()
+
+        assertEquals(pending, vm.expiryWarning.value)
+        verify(exactly = 0) { barcodeDecoder.decode("other") }
+    }
+
+    @Test
+    fun `good bottle is persisted as before`() = runTest(testDispatcher) {
+        stubScanExpiring(LocalDate.of(2030, 1, 15))
+        val vm = createViewModel(batchId = 7L)
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+
+        assertNull(vm.expiryWarning.value)
+        assertEquals(1, vm.uiState.value.activeNdc?.bottles)
+        coVerify(exactly = 1) { stockBottleInfoDao.insert(any<StockBottleInfoEntity>()) }
         job.cancel()
     }
 

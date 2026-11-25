@@ -67,7 +67,7 @@ private fun ExpiryCardContent(warning: ExpiryWarning, chip: ExpiryChip?) {
         modifier = Modifier
             .fillMaxWidth()
             .background(AppTheme.extendedColors.secondaryBackground, RoundedCornerShape(10.dp))
-            .padding(16.dp),
+            .padding(AppTheme.dimens.warningGap),
     ) {
         DrugRow(warning.card, chip, stacked)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))

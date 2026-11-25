@@ -36,6 +36,7 @@ import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.showToast
 import com.dispensesure.retail.core.utils.common.navigateBackToDashboard
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.permission.rememberPermissionState
+import com.dispensesure.retail.feature.expiry.presentation.compose.ExpiryWarningDialog
 import com.dispensesure.retail.feature.stockCount.sealed.domain.model.EditBatchRow
 import com.dispensesure.retail.feature.stockCount.sealed.domain.model.EditDrugDetails
 import com.dispensesure.retail.feature.stockCount.sealed.domain.model.RecentBatchRow
@@ -100,6 +101,7 @@ fun StockCountHost(
     val errorMessage by stockCountViewModel.errorMessage.collectAsState()
     val batchEnded by stockCountViewModel.batchEnded.collectAsState()
     val editDetails by stockCountViewModel.editDetails.collectAsState()
+    val expiryWarning by stockCountViewModel.expiryWarning.collectAsState()
 
     var showNoteDialog by remember { mutableStateOf(false) }
     var showEndCountConfirmDialog by remember { mutableStateOf(false) }
@@ -275,6 +277,25 @@ fun StockCountHost(
                     "s_edit_actions" -> stockCountViewModel.dismissEditDetails()
                     "s_end_count" -> onEndCount()
                 }
+            },
+        )
+    }
+
+    // Expiry advisory for the scan being held. The camera stops reading while it is up;
+    // either button resumes it, the same way Clear / Add / row-tap do.
+    LaunchedEffect(expiryWarning) {
+        if (expiryWarning != null) analyzer.pause()
+    }
+    expiryWarning?.let { warning ->
+        ExpiryWarningDialog(
+            warning = warning,
+            onReject = {
+                stockCountViewModel.onExpiryReject()
+                analyzer.resume()
+            },
+            onProceed = {
+                stockCountViewModel.onExpiryProceed()
+                analyzer.resume()
             },
         )
     }

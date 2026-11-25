@@ -59,13 +59,19 @@ fun WarningDialog(
             dismissOnClickOutside = false,
         ),
     ) {
+        val dimens = AppTheme.dimens
+        // A phone held upright needs most of its narrow width; everything else uses 60%.
+        val widthFraction = if (isPhonePortrait()) 0.9f else 0.6f
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = AppTheme.extendedColors.primaryBackground,
-            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 720.dp),
+            modifier = Modifier.fillMaxWidth(widthFraction).widthIn(max = dimens.warningDialogMaxWidth),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                modifier = Modifier.padding(
+                    horizontal = dimens.warningDialogHorizontalPadding,
+                    vertical = dimens.warningDialogVerticalPadding,
+                ),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Text and card scroll on short screens; the buttons stay pinned below.
@@ -74,14 +80,14 @@ fun WarningDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     WarningIcon()
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(dimens.warningGap))
                     WarningText(title, message)
                     if (content != null) {
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(dimens.warningGap))
                         content()
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(dimens.warningGap))
                 WarningButtons(dismissLabel, onDismiss, confirmLabel, onConfirm)
             }
         }
@@ -95,11 +101,12 @@ fun isPhonePortrait(): Boolean = !UserInterfaceUtils.isTablet() && !UserInterfac
 @Composable
 private fun WarningIcon() {
     val status = AppStatusColors.current
+    val circle = AppTheme.dimens.warningIconSize
     Box(
-        modifier = Modifier.size(56.dp).background(status.errorSubtle, CircleShape),
+        modifier = Modifier.size(circle).background(status.errorSubtle, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = status.error, modifier = Modifier.size(28.dp))
+        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = status.error, modifier = Modifier.size(circle / 2))
     }
 }
 

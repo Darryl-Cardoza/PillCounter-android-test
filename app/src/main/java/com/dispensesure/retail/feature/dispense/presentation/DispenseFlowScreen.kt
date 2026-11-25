@@ -156,6 +156,9 @@ fun DispenseFlowScreen(
         dispenseVm.onAction(DispenseFlowAction.LeavingForQueue)
     }
 
+    // Bumped per pausing rejection, so a second one restarts the pause.
+    var scanCooldownStarts by remember { mutableIntStateOf(0) }
+
     // Listen for the dispenseCountViewModel's toasts and its "finished" (Done → Dashboard).
     // Without this collect, hitting "All Done" in the pill panel would
     // fire the confirmation dialog but the user would never actually leave the
@@ -172,6 +175,7 @@ fun DispenseFlowScreen(
                     // show the queue if any exist, otherwise navigate to Dashboard.
                     dispenseVm.onAction(DispenseFlowAction.CountFinished)
                 }
+                DispenseCountEffect.ScanCooldown -> scanCooldownStarts++
             }
         }
     }
@@ -284,10 +288,12 @@ fun DispenseFlowScreen(
     LaunchedEffect(
         dispenseState.showRxDetails,
         dispenseState.showNdcEquivalenceDialog,
+        dispenseState.expiryWarning,
         dispenseState.isLoading,
     ) {
         val anyOverlay = dispenseState.showRxDetails ||
                 dispenseState.showNdcEquivalenceDialog ||
+                dispenseState.expiryWarning != null ||
                 dispenseState.isLoading
         dispenseCountViewModel.onAction(DispenseCountAction.FlowOverlayChanged(isShown = anyOverlay))
     }
@@ -312,8 +318,6 @@ fun DispenseFlowScreen(
     // so the user has a moment before the next read — folded into the gate
     // LaunchedEffect below so a dialog opening mid-cooldown still wins.
     var scanCooldownActive by remember { mutableStateOf(false) }
-    // Bumped per pausing rejection, so a second one restarts the pause.
-    var scanCooldownStarts by remember { mutableIntStateOf(0) }
     LaunchedEffect(scanCooldownStarts) {
         if (scanCooldownStarts > 0) {
             scanCooldownActive = true
@@ -331,6 +335,7 @@ fun DispenseFlowScreen(
     val isBarcodeScanOpen = readsBarcodes &&
             !dispenseState.showRxDetails &&
             !dispenseState.showNdcEquivalenceDialog &&
+            dispenseState.expiryWarning == null &&
             !dispenseState.isLoading &&
             !scanCooldownActive
     LaunchedEffect(
@@ -339,6 +344,7 @@ fun DispenseFlowScreen(
         capturedBitmap != null,
         dispenseState.showRxDetails,
         dispenseState.showNdcEquivalenceDialog,
+        dispenseState.expiryWarning == null,
         dispenseState.isLoading,
         scanCooldownActive,
     ) {
@@ -439,6 +445,7 @@ fun DispenseFlowScreen(
     // scan is captured without the user tapping the field.
     val btScannerOverlayActive = dispenseState.showRxDetails ||
             dispenseState.showNdcEquivalenceDialog ||
+            dispenseState.expiryWarning != null ||
             dispenseState.showOnHoldDialog ||
             dispenseState.isLoading
     LaunchedEffect(btScannerOverlayActive, dispenseState.stage) {

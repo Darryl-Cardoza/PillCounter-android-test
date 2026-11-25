@@ -20,6 +20,7 @@ import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountEffect
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountUiState
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseStage
+import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
 import com.dispensesure.retail.util.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coJustRun
@@ -36,6 +37,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * Shared setup for the [DispenseCountViewModel] tests: the repository and the scan decoder
@@ -100,6 +104,10 @@ abstract class DispenseCountViewModelTestBase {
             regionProvider = regionProvider,
             auditLogger = auditLogger,
             dispenseStepResolver = DispenseStepResolver(preferenceHelper, regionProvider, dispenseCountRepository),
+            // Today is 2026-02-10; the relaxed prefs mock gives 0 warning days, so near-expiry is off.
+            expiryGate = ExpiryGate(
+                preferenceHelper, mockk(relaxed = true), Clock.fixed(Instant.parse("2026-02-10T12:00:00Z"), ZoneOffset.UTC),
+            ),
         )
     }
 

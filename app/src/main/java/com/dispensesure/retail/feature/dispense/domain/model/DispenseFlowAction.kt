@@ -17,6 +17,8 @@ sealed interface DispenseFlowAction {
     data object SubstituteConfirmed : DispenseFlowAction
     data object SubstituteDismissed : DispenseFlowAction
     data object OnHoldDismissed : DispenseFlowAction
+    data object ExpiryRejected : DispenseFlowAction
+    data object ExpiryProceeded : DispenseFlowAction
 
     // ── Queue ──
     data class QueueFilterSelected(val filter: KpiFilter?) : DispenseFlowAction

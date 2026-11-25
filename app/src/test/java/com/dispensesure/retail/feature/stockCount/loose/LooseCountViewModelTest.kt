@@ -21,6 +21,9 @@ import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.tourguide.TourSection
 import com.dispensesure.retail.core.tourguide.TutorialData
 import com.dispensesure.retail.core.utils.preference.PreferenceHelper
+import com.dispensesure.retail.feature.expiry.domain.ExpiryFlow
+import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
+import com.dispensesure.retail.feature.expiry.domain.ExpiryReason
 import com.dispensesure.retail.feature.stockCount.data.StockCountRepository
 import com.dispensesure.retail.navigation.Screen
 import com.dispensesure.retail.util.MainDispatcherRule
@@ -49,6 +52,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.ArrayDeque
 
 private const val CONTAINER_GTIN = "00300930058123"
@@ -109,6 +115,10 @@ class LooseCountViewModelTest {
         engineFactory = engineFactory,
         regionProvider = regionProvider,
         auditLogger = io.mockk.mockk(relaxed = true),
+        // Today is 2026-02-10 for the expiry check.
+        expiryGate = ExpiryGate(
+            preferenceHelper, mockk(relaxed = true), Clock.fixed(Instant.parse("2026-02-10T12:00:00Z"), ZoneOffset.UTC),
+        ),
     )
 
     private fun drug(drugType: String? = null, isHazardous: Boolean = false) = DrugMasterEntity(
@@ -182,6 +192,77 @@ class LooseCountViewModelTest {
                 scannedGtin = CONTAINER_GTIN,
             )
         }
+    }
+
+    // ── Expiry advisory on the container (today 2026-02-10) ──
+
+    private val expiredContainer = containerScan.copy(expiry = "02-09-2026")
+
+    private fun TestScope.scanExpiredContainer(viewModel: LooseCountViewModel) {
+        every { scanDecoder.decode(any(), any()) } returns expiredContainer
+        viewModel.onAction(LooseCountAction.ContainerScanned("RAW"))
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `expired container shows a warning and stays on scan container`() = runTest {
+        val viewModel = createViewModel()
+
+        scanExpiredContainer(viewModel)
+
+        val warning = viewModel.uiState.value.expiryWarning!!
+        assertEquals(ExpiryReason.Expired, warning.reason)
+        assertEquals(ExpiryFlow.INVENTORY, warning.flow)
+        assertEquals("L1", warning.card.lotNumber)
+        assertEquals(LooseCountStage.SCAN_CONTAINER, viewModel.uiState.value.stage)
+        assertNull(viewModel.uiState.value.drug)
+    }
+
+    @Test
+    fun `proceed starts counting with the scanned lot and expiry`() = runTest {
+        val viewModel = createViewModel()
+        scanExpiredContainer(viewModel)
+
+        viewModel.onAction(LooseCountAction.ExpiryProceeded)
+
+        val state = viewModel.uiState.value
+        assertNull(state.expiryWarning)
+        assertEquals(LooseCountStage.COUNTING, state.stage)
+        assertEquals("L1", state.lotNumber)
+        assertEquals("02-09-2026", state.expirationDate)
+    }
+
+    @Test
+    fun `reject stays on scan container and emits ExpiryRejected`() = runTest {
+        val viewModel = createViewModel()
+        val effects = collectEffects(viewModel)
+        scanExpiredContainer(viewModel)
+
+        viewModel.onAction(LooseCountAction.ExpiryRejected)
+
+        assertNull(viewModel.uiState.value.expiryWarning)
+        assertEquals(LooseCountStage.SCAN_CONTAINER, viewModel.uiState.value.stage)
+        assertEquals(listOf(LooseCountEffect.ExpiryRejected), effects)
+    }
+
+    @Test
+    fun `PMS-rejected drug never shows a warning`() = runTest {
+        val viewModel = createViewModel(allowedNdcs = "OTHER-NDC")
+
+        scanExpiredContainer(viewModel)
+
+        assertNull(viewModel.uiState.value.expiryWarning)
+    }
+
+    @Test
+    fun `a container scan while the warning is up is ignored`() = runTest {
+        val viewModel = createViewModel()
+        scanExpiredContainer(viewModel)
+
+        viewModel.onAction(LooseCountAction.ContainerScanned("RAW"))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { drugResolver.resolve(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

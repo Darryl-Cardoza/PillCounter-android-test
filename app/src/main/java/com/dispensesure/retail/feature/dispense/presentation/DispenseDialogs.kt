@@ -14,6 +14,7 @@ import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountUiStat
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowUiState
 import com.dispensesure.retail.feature.dispense.presentation.compose.TargetPillsCountDialog
+import com.dispensesure.retail.feature.expiry.presentation.compose.ExpiryWarningDialog
 
 /** The count view model's dialogs. [onTargetCountCancelled] leaves the count after the target dialog's Cancel. */
 @Composable
@@ -50,6 +51,14 @@ fun DispenseCountDialogs(
             cancelText = stringResource(R.string.no),
             onConfirm = { onCountAction(DispenseCountAction.CountMismatchConfirmed) },
             onCancel = { onCountAction(DispenseCountAction.CountMismatchDismissed) },
+        )
+    }
+
+    countState.expiryWarning?.let { warning ->
+        ExpiryWarningDialog(
+            warning = warning,
+            onReject = { onCountAction(DispenseCountAction.ExpiryRejected) },
+            onProceed = { onCountAction(DispenseCountAction.ExpiryProceeded) },
         )
     }
 
@@ -118,7 +127,7 @@ fun TrayClassificationDialog(
     )
 }
 
-/** The flow view model's dialogs: the on-hold block and the substitute confirmation. */
+/** The flow view model's dialogs: the on-hold block, the container expiry warning and the substitute confirmation. */
 @Composable
 fun DispenseFlowDialogs(
     flowState: DispenseFlowUiState,
@@ -134,6 +143,14 @@ fun DispenseFlowDialogs(
             onConfirm = { onFlowAction(DispenseFlowAction.OnHoldDismissed) },
             onCancel = {},
             isSingleButton = true,
+        )
+    }
+
+    flowState.expiryWarning?.let { warning ->
+        ExpiryWarningDialog(
+            warning = warning,
+            onReject = { onFlowAction(DispenseFlowAction.ExpiryRejected) },
+            onProceed = { onFlowAction(DispenseFlowAction.ExpiryProceeded) },
         )
     }
 

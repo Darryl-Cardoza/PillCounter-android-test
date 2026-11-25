@@ -58,6 +58,7 @@ import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.showToast
 import com.dispensesure.retail.core.utils.common.navigateBackToDashboard
 import com.dispensesure.retail.core.utils.compose.BreathingDotsLoader
 import com.dispensesure.retail.core.utils.permission.rememberPermissionStateDetailed
+import com.dispensesure.retail.feature.expiry.presentation.compose.ExpiryWarningDialog
 import com.dispensesure.retail.navigation.Screen
 import kotlinx.coroutines.delay
 
@@ -128,6 +129,7 @@ fun LooseCountScreen(
     // Only the container scan reads barcodes. The analyzer pauses itself on every read.
     val isContainerScanOpen = uiState.stage == LooseCountStage.SCAN_CONTAINER &&
         !uiState.isResolvingContainer &&
+        uiState.expiryWarning == null &&
         !scanCooldownActive
     LaunchedEffect(isContainerScanOpen) {
         if (isContainerScanOpen) barcodeAnalyzer.resume() else barcodeAnalyzer.pause()
@@ -153,6 +155,8 @@ fun LooseCountScreen(
                         scanCooldownActive = true
                     }
                 }
+                // The container is still in view: wait out the cooldown before reading again.
+                LooseCountEffect.ExpiryRejected -> scanCooldownActive = true
                 is LooseCountEffect.CountSaved -> {
                     navController.previousBackStackEntry
                         ?.savedStateHandle
@@ -188,6 +192,14 @@ fun LooseCountScreen(
                 keyboardController?.hide()
             } catch (_: Exception) {}
         }
+    }
+
+    uiState.expiryWarning?.let { warning ->
+        ExpiryWarningDialog(
+            warning = warning,
+            onReject = { viewModel.onAction(LooseCountAction.ExpiryRejected) },
+            onProceed = { viewModel.onAction(LooseCountAction.ExpiryProceeded) },
+        )
     }
 
     if (uiState.showEndCountDialog) {

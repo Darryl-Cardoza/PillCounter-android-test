@@ -24,12 +24,14 @@ import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.StockBottleInfoDao
 import com.dispensesure.retail.core.room.dao.StockTxnDao
 import com.dispensesure.retail.core.room.dao.insertNewInProgressBatch
+import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.room.models.StockBottleInfoEntity
 import com.dispensesure.retail.core.room.models.StockTxnEntity
 import com.dispensesure.retail.core.room.models.dtos.RequestedDrugDto
 import com.dispensesure.retail.core.room.models.dtos.StockBottleInfoDto
 import com.dispensesure.retail.core.room.models.enums.CountStatus
 import com.dispensesure.retail.core.scanning.data.DrugResolver
+import com.dispensesure.retail.core.scanning.domain.model.DecodedScan
 import com.dispensesure.retail.core.scanning.domain.model.DrugLookup
 import com.dispensesure.retail.core.scanning.logic.ScanDecoder
 import com.dispensesure.retail.core.tourguide.FtueController
@@ -37,6 +39,10 @@ import com.dispensesure.retail.core.tourguide.TutorialData
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.logger.LogEvent
 import com.dispensesure.retail.core.utils.preference.PreferenceHelper
+import com.dispensesure.retail.feature.expiry.domain.ExpiryCard
+import com.dispensesure.retail.feature.expiry.domain.ExpiryFlow
+import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
+import com.dispensesure.retail.feature.expiry.domain.ExpiryWarning
 import com.dispensesure.retail.feature.hl7.core.Hl7EventHandler
 import com.dispensesure.retail.feature.hl7.data.repository.StockHl7Repository
 import com.dispensesure.retail.feature.stockCount.sealed.domain.model.ActiveNdc
@@ -102,6 +108,7 @@ class StockCountViewModel @Inject constructor(
     private val auditLogger: AuditLogger,
     private val domainEventBus: DomainEventBus,
     private val durationTracker: CountDurationTracker,
+    private val expiryGate: ExpiryGate,
 ) : ViewModel() {
 
     private val logger = AppLogger("StockCountVM")
@@ -159,6 +166,13 @@ class StockCountViewModel @Inject constructor(
      * LaunchedEffect.
      */
     private val _scannerPaused = MutableStateFlow(false)
+
+    /** Expiry popup for the scan being held; the scan applies on Proceed and is dropped on Cancel. */
+    private val _expiryWarning = MutableStateFlow<ExpiryWarning?>(null)
+    val expiryWarning: StateFlow<ExpiryWarning?> = _expiryWarning.asStateFlow()
+
+    private data class PendingSealedScan(val drug: DrugMasterEntity, val scan: DecodedScan)
+    private var pendingSealedScan: PendingSealedScan? = null
 
     /**
      * One-shot user-facing error events. The VM emits a [LocalizedError] with
@@ -359,6 +373,11 @@ class StockCountViewModel @Inject constructor(
     private fun onBarcodeDetected(rawValue: String, bypassCooldown: Boolean) {
         // No real scans during the tour; the demo data comes from the tour card's Next.
         if (FtueController.state.isActive) return
+        // The analyzer never pauses itself here, so reads are dropped while the expiry popup is up.
+        if (_expiryWarning.value != null) {
+            logger.d("INV_SCAN ignored: expiry warning pending")
+            return
+        }
         logger.d("INV_SCAN onBarcodeDetected raw='$rawValue' bypassCooldown=$bypassCooldown currentActive=${_activeNdc.value?.ndc}")
         _scannerPaused.value = true
         viewModelScope.launch {
@@ -430,91 +449,141 @@ class StockCountViewModel @Inject constructor(
                     return@launch
                 }
 
-                // First valid scan in a fresh stock-count session: create the
-                // StockBatchEntity now so abandoned sessions leave no DB row.
-                if (resolvedBatchId.value == 0L) {
-                    val newBatchId = ensureBatchCreated()
-                    if (newBatchId == 0L) {
-                        _errorMessage.value = LocalizedError(R.string.batch_stock_count_no_active_batch)
-                        _scannerPaused.value = false
-                        return@launch
-                    }
-                }
-
-                // If an NDC is already active, auto-commit it before switching.
-                // Skip the commit when the same NDC is rescanned — we'll re-activate
-                // its existing row instead.
+                // Same-NDC camera repeats are dropped before the expiry check, so they never show the popup.
                 val currentActive = _activeNdc.value
-                logger.d("INV_SCAN pre-switch currentActive=${currentActive?.ndc} newDrug=${drug.ndc} sameNdc=${currentActive?.ndc == drug.ndc}")
-                if (currentActive != null && currentActive.ndc != drug.ndc) {
-                    logger.d("INV_SCAN auto-committing previous active ndc=${currentActive.ndc} bottles=${currentActive.bottles}")
-                    persistActive(currentActive)
-                }
-
-                val lotNo = scan.lot
-                val serialNo = scan.serial
-                val expiry = scan.expiry
-                val packageQty = drug.packageQty ?: 0
-                logger.d("INV_SCAN parsed lotNo=$lotNo serialNo=$serialNo expiry=$expiry packageQty=$packageQty")
-
-                // Look for an existing sealed txn for this (drug, lot, expiry)
-                // in the current batch.
-                val batchId = resolvedBatchId.value
-                val existingStockTxn = if (batchId != 0L) {
-                    stockTxnDao.findByDrugInBatch(batchId, drug.drugId)
-                } else null
-                val existing = existingStockTxn?.let {
-                    stockBottleInfoDao.findSealedLine(it.txnId, lotNo, expiry)
-                }
-
-                logger.d("INV_SCAN existing-line lookup batchId=$batchId drugId=${drug.drugId} lot=$lotNo expiry=$expiry → existing=${existing?.bottleId} prevBottles=${existing?.bottleQty}")
-                // Same-NDC rescan = "+1 bottle". If the card already shows this
-                // NDC, bump its bottle count. Otherwise this is a fresh scan
-                // (or a switch back to an NDC that was previously committed): seed
-                // from the existing committed bottleQty, defaulting to 1.
-                val sameAsActive = currentActive != null && currentActive.ndc == drug.ndc
-                if (sameAsActive && !bypassCooldown) {
-                    val now = System.currentTimeMillis()
-                    val sinceLast = now - lastSameNdcIncrementAtMs
+                if (!bypassCooldown && currentActive?.ndc == drug.ndc) {
+                    val sinceLast = System.currentTimeMillis() - lastSameNdcIncrementAtMs
                     if (sinceLast < SAME_NDC_COOLDOWN_MS) {
                         logger.d("INV_SCAN same-NDC rescan IGNORED (cooldown sinceLast=${sinceLast}ms)")
                         _scannerPaused.value = false
                         return@launch
                     }
                 }
-                val startBottles = when {
-                    sameAsActive -> currentActive!!.bottles + 1
-                    existing != null -> (existing.bottleQty ?: 0) + 1
-                    else -> 1
-                }
-                logger.d("INV_SCAN startBottles=$startBottles sameAsActive=$sameAsActive")
-                val newActive = ActiveNdc(
-                    ndc = drug.ndc,
-                    drugName = drug.drugName ?: "",
-                    bucket = _bucketId.value.orEmpty(),
-                    batchNo = lotNo.orEmpty(),
-                    expiry = expiry.orEmpty(),
-                    pillsPerBottle = packageQty,
-                    bottles = startBottles,
-                    openPills = openPillsTotal(batchId, drug.ndc),
-                    isHazardous = drug.isHazardous,
-                    serialNo = serialNo,
-                )
-                _activeNdc.value = newActive
-                lastSameNdcIncrementAtMs = System.currentTimeMillis()
-                logger.d("INV_SCAN activeNdc SET ndc=${drug.ndc} drug=${drug.drugName} bottles=$startBottles hazardous=${drug.isHazardous} batchId=${resolvedBatchId.value}")
 
-                // Persist immediately so the batch is durable from the first scan —
-                // BACK/app-kill before ADD must not drop the count. persistActive
-                // INSERTs on the first scan of an (ndc, lot, expiry) tuple in this
-                // batch, UPDATEs on subsequent rescans (same-NDC +1 path).
-                persistActive(newActive, isScan = true)
+                // Expiry advisory before anything is written; Cancel leaves the session untouched.
+                val warning = expiryGate.check(
+                    bottleExpiry = scan.expiry,
+                    dosageStartDate = null,
+                    dosageEndDate = null,
+                    flow = ExpiryFlow.INVENTORY,
+                    card = ExpiryCard(drug.drugName, drug.ndc, scan.lot, null),
+                )
+                if (warning != null) {
+                    pendingSealedScan = PendingSealedScan(drug, scan)
+                    _expiryWarning.value = warning
+                    return@launch
+                }
+                applySealedScan(drug, scan)
             } catch (e: Exception) {
                 logger.e("INV_SCAN onBarcodeDetected failed", e, event = LogEvent.INVENTORY_SCAN_FAILED)
                 _errorMessage.value = LocalizedError(R.string.batch_stock_count_scan_failed)
                 _scannerPaused.value = false
             }
         }
+    }
+
+    /** Proceed on the expiry popup: the held scan is applied as if no popup had shown. */
+    fun onExpiryProceed() {
+        val pending = pendingSealedScan ?: return
+        pendingSealedScan = null
+        _expiryWarning.value = null
+        viewModelScope.launch {
+            try {
+                applySealedScan(pending.drug, pending.scan)
+            } catch (e: Exception) {
+                logger.e("INV_SCAN onBarcodeDetected failed", e, event = LogEvent.INVENTORY_SCAN_FAILED)
+                _errorMessage.value = LocalizedError(R.string.batch_stock_count_scan_failed)
+                _scannerPaused.value = false
+            }
+        }
+    }
+
+    /** Cancel on the expiry popup: nothing is written and the previous active NDC stays. */
+    fun onExpiryReject() {
+        pendingSealedScan = null
+        _expiryWarning.value = null
+        _scannerPaused.value = false
+    }
+
+    // A scan past every check: create the batch if needed, auto-commit the previous NDC, persist this one.
+    private suspend fun applySealedScan(drug: DrugMasterEntity, scan: DecodedScan) {
+        if (!prepareSealedScan(drug)) return
+        val currentActive = _activeNdc.value
+
+        val lotNo = scan.lot
+        val serialNo = scan.serial
+        val expiry = scan.expiry
+        val packageQty = drug.packageQty ?: 0
+        logger.d("INV_SCAN parsed lotNo=$lotNo serialNo=$serialNo expiry=$expiry packageQty=$packageQty")
+
+        // Look for an existing sealed txn for this (drug, lot, expiry)
+        // in the current batch.
+        val batchId = resolvedBatchId.value
+        val existingStockTxn = if (batchId != 0L) {
+            stockTxnDao.findByDrugInBatch(batchId, drug.drugId)
+        } else null
+        val existing = existingStockTxn?.let {
+            stockBottleInfoDao.findSealedLine(it.txnId, lotNo, expiry)
+        }
+
+        logger.d("INV_SCAN existing-line lookup batchId=$batchId drugId=${drug.drugId} lot=$lotNo expiry=$expiry → existing=${existing?.bottleId} prevBottles=${existing?.bottleQty}")
+        // Same-NDC rescan = "+1 bottle". If the card already shows this
+        // NDC, bump its bottle count. Otherwise this is a fresh scan
+        // (or a switch back to an NDC that was previously committed): seed
+        // from the existing committed bottleQty, defaulting to 1.
+        val sameAsActive = currentActive != null && currentActive.ndc == drug.ndc
+        val startBottles = when {
+            sameAsActive -> currentActive!!.bottles + 1
+            existing != null -> (existing.bottleQty ?: 0) + 1
+            else -> 1
+        }
+        logger.d("INV_SCAN startBottles=$startBottles sameAsActive=$sameAsActive")
+        val newActive = ActiveNdc(
+            ndc = drug.ndc,
+            drugName = drug.drugName ?: "",
+            bucket = _bucketId.value.orEmpty(),
+            batchNo = lotNo.orEmpty(),
+            expiry = expiry.orEmpty(),
+            pillsPerBottle = packageQty,
+            bottles = startBottles,
+            openPills = openPillsTotal(batchId, drug.ndc),
+            isHazardous = drug.isHazardous,
+            serialNo = serialNo,
+        )
+        _activeNdc.value = newActive
+        lastSameNdcIncrementAtMs = System.currentTimeMillis()
+        logger.d("INV_SCAN activeNdc SET ndc=${drug.ndc} drug=${drug.drugName} bottles=$startBottles hazardous=${drug.isHazardous} batchId=${resolvedBatchId.value}")
+
+        // Persist immediately so the batch is durable from the first scan —
+        // BACK/app-kill before ADD must not drop the count. persistActive
+        // INSERTs on the first scan of an (ndc, lot, expiry) tuple in this
+        // batch, UPDATEs on subsequent rescans (same-NDC +1 path).
+        persistActive(newActive, isScan = true)
+    }
+
+    // Creates the batch on a session's first scan and auto-commits a different active NDC. False if no batch.
+    private suspend fun prepareSealedScan(drug: DrugMasterEntity): Boolean {
+        // First valid scan in a fresh stock-count session: create the
+        // StockBatchEntity now so abandoned sessions leave no DB row.
+        if (resolvedBatchId.value == 0L) {
+            val newBatchId = ensureBatchCreated()
+            if (newBatchId == 0L) {
+                _errorMessage.value = LocalizedError(R.string.batch_stock_count_no_active_batch)
+                _scannerPaused.value = false
+                return false
+            }
+        }
+
+        // If an NDC is already active, auto-commit it before switching.
+        // Skip the commit when the same NDC is rescanned — we'll re-activate
+        // its existing row instead.
+        val currentActive = _activeNdc.value
+        logger.d("INV_SCAN pre-switch currentActive=${currentActive?.ndc} newDrug=${drug.ndc} sameNdc=${currentActive?.ndc == drug.ndc}")
+        if (currentActive != null && currentActive.ndc != drug.ndc) {
+            logger.d("INV_SCAN auto-committing previous active ndc=${currentActive.ndc} bottles=${currentActive.bottles}")
+            persistActive(currentActive)
+        }
+        return true
     }
 
     /**
