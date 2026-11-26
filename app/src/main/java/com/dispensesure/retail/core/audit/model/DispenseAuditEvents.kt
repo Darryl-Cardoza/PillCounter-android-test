@@ -123,6 +123,15 @@ data class VialPhotoSaved(
 ) : AuditLogEvent()
 
 @Serializable
+@SerialName("BACK_COUNT_CASE_RECORDED")
+data class BackCountCaseRecorded(
+    @SerialName("txn_id") val txnId: Long,
+    val direction: String,
+    @SerialName("reason_code") val reasonCode: String,
+    val quantity: Int
+) : AuditLogEvent()
+
+@Serializable
 @SerialName("DISPENSE_RESET")
 data class DispenseReset(
     @SerialName("txn_id") val txnId: Long,

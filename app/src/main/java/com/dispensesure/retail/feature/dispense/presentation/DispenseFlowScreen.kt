@@ -389,6 +389,17 @@ fun DispenseFlowScreen(
     // Track in-flight pill count from the detector (only meaningful in COUNTING).
     var filteredPillCount by remember { mutableStateOf(0) }
 
+    // "Take one photo showing all 4 pills — 1 missing, 3 broken" for the back-count photo step.
+    val evidencePrompt = dispenseCountState.reasonSelection
+        ?.takeIf { dispenseCountState.isCapturingEvidence }
+        ?.let { selection ->
+            val parts = selection.entries.map { entry ->
+                val label = selection.options.first { it.code == entry.code }.labelRes
+                "${entry.quantity} ${stringResource(label).lowercase()}"
+            }
+            stringResource(R.string.reason_photograph_format, selection.gap, parts.joinToString(", "))
+        }
+
     // One snapshot for the count panel, the camera overlay and View All.
     val countPanelState = CountPanelState(
         drugName = dispenseCountState.drugName,
@@ -411,6 +422,8 @@ fun DispenseFlowScreen(
         glovesDetected = engineState.glovesDetected,
         hasStill = capturedBitmap != null,
         isCapturing = dispenseCountState.isCapturing,
+        isEvidenceCapture = dispenseCountState.isCapturingEvidence,
+        evidencePrompt = evidencePrompt,
     )
 
     // ── Back handling ───────────────────────────────────────────────────────
@@ -421,8 +434,11 @@ fun DispenseFlowScreen(
             isIdleOverlayShown = engineState.showIdleOverlay,
             stage = dispenseState.stage,
             isFromQueue = dispenseState.isFromQueue,
+            isEvidenceCapture = dispenseCountState.isCapturingEvidence,
         )
         when (backPressOutcome) {
+            BackPressOutcome.CancelEvidence ->
+                dispenseCountViewModel.onAction(DispenseCountAction.EvidenceCancelled)
             BackPressOutcome.CloseHistory -> showHistory = false
             BackPressOutcome.ResumeFromIdle ->
                 dispenseCountViewModel.onAction(DispenseCountAction.ResumeFromIdleTapped)
@@ -768,8 +784,8 @@ fun DispenseFlowScreen(
         // VerifyRxDetailsInlinePanel renders inline in this same window with its own
         // TourGuideOverlay, and both would otherwise render duplicate scrims/tooltips
         // for the same "verify_rx_proceed" target.
-        // d_note is drawn by the Add Note dialog's own window (TourDialogHost).
-        if (!dispenseState.showRxDetails && ftueState.currentStep?.id != "d_note") {
+        // d_note and d_reason are drawn by their dialog's own window (TourDialogHost).
+        if (!dispenseState.showRxDetails && ftueState.currentStep?.id != "d_note" && ftueState.currentStep?.id != "d_reason") {
             val tourDemoDrugName = stringResource(R.string.tour_demo_drug_name)
             TourGuideOverlay(
                 state = ftueState,

@@ -104,16 +104,6 @@ class DispenseCountViewModelStateTest : DispenseCountViewModelTestBase() {
         assertFalse(viewModel.uiState.value.showTargetCountDialog)
     }
 
-    // SCAN_VM_003
-    @Test
-    fun `CountMismatchDismissed closes the mismatch dialog`() = runTest {
-        setState { it.copy(showCountMismatchDialog = true) }
-
-        viewModel.onAction(DispenseCountAction.CountMismatchDismissed)
-
-        assertFalse(viewModel.uiState.value.showCountMismatchDialog)
-    }
-
     // ─────────────────────────── camera pause ───────────────────────────
 
     // SCAN_VM_011

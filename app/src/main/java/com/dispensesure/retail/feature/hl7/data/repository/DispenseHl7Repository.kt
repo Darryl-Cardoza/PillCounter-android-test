@@ -17,6 +17,7 @@ import com.dispensesure.retail.core.audit.model.OrderReleased
 import com.dispensesure.retail.core.audit.model.PurgeReason
 import com.dispensesure.retail.core.audit.model.SendTrigger
 import com.dispensesure.retail.core.audit.model.TxnSource
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.isControlledDrugType
 import com.dispensesure.retail.core.region.RegionProvider
@@ -340,6 +341,7 @@ class DispenseHl7Repository @Inject constructor(
             val filesToDelete = mutableListOf<String>()
             DispenseBottleJson.decode(txn?.bottlesJson).mapNotNull { it.barcodeImagePath }.forEach { filesToDelete.add(it) }
             filesToDelete.addAll(dispenseTxnDao.getTransactionDetailsImages(txnId))
+            ReasonCaseCodec.decodeEvidencePath(txn?.reasonCasesJson)?.let { filesToDelete.add(it) }
 
             // Already gone (e.g. the dashboard cleanup got it first): nothing to purge or log.
             if (dispenseTxnDao.deleteTransaction(txnId) == 0) return

@@ -7,6 +7,14 @@ import org.junit.Test
 class SettingsAuditEventsTest {
 
     @Test
+    fun `back count case event carries codes and quantities only`() {
+        val (tag, data) = AuditJson.tagAndData(BackCountCaseRecorded(7L, "SHORTFALL", "BCS_BROKEN", 3))
+        assertEquals("BACK_COUNT_CASE_RECORDED", tag)
+        assertEquals(setOf("txn_id", "direction", "reason_code", "quantity"), data.keys)
+        assertEquals("BCS_BROKEN", (data["reason_code"] as kotlinx.serialization.json.JsonPrimitive).content)
+    }
+
+    @Test
     fun `ifChanged is null when the value did not change`() {
         assertNull(SettingChanged.ifChanged(SecuritySetting.FACE_LOCK_TIMEOUT_MINUTES, 5, 5))
         assertNull(ServerConfigChanged.ifChanged(ServerSetting.PMS_PORT, 0, 0))

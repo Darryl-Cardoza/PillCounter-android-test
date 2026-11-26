@@ -17,6 +17,7 @@ import com.dispensesure.retail.core.health.logic.SessionHealthController
 import com.dispensesure.retail.core.hl7.service.HL7Config
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.models.ApiResponse
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.room.AppDatabase
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.StockBottleInfoDao
@@ -483,6 +484,7 @@ class MainActivityViewModel @Inject constructor(
                     // Collect details images
                     val detailImages = dispenseTxnDao.getTransactionDetailsImages(txn.txnId)
                     filesToDelete.addAll(detailImages)
+                    ReasonCaseCodec.decodeEvidencePath(txn.reasonCasesJson)?.let { filesToDelete.add(it) }
 
                     // Delete transaction (assumes cascade deletes details)
                     if (dispenseTxnDao.deleteTransaction(txn.txnId) > 0) purgedTransactions.add(txn)

@@ -1,6 +1,8 @@
 package com.dispensesure.retail.feature.dispense.domain.model
 
 import android.graphics.Bitmap
+import com.dispensesure.retail.core.models.BackCountDiscrepancy
+import com.dispensesure.retail.core.models.ReasonCaseSelection
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.scanning.domain.model.TxnDetail
 import com.dispensesure.retail.feature.expiry.domain.ExpiryWarning
@@ -35,7 +37,13 @@ data class DispenseCountUiState(
     val isCapturing: Boolean = false,
     val showTargetCountDialog: Boolean = false,
     val showNotesDialog: Boolean = false,
-    val showCountMismatchDialog: Boolean = false,
+    // Back-count reason popup: non-null while it is open, with the gap it must account for.
+    val reasonSelection: ReasonCaseSelection? = null,
+    val reasonDiscrepancy: BackCountDiscrepancy = BackCountDiscrepancy.None,
+    // The one photo that backs the reasons; the popup is hidden while it is taken.
+    val isCapturingEvidence: Boolean = false,
+    // Tour only: the demo reason popup, shown before the dispense finishes.
+    val showTourReasonDialog: Boolean = false,
     val showAddBottleDialog: Boolean = false,
     val showReplaceBottleDialog: Boolean = false,
     // Expiry popup for a mid-count bottle; the Add / Replace dialog waits behind it.

@@ -15,6 +15,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import com.dispensesure.retail.core.faceAuth.data.OperatorName
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
 import com.dispensesure.retail.core.models.DispenseShortFillReason
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
@@ -40,6 +42,7 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -422,6 +425,50 @@ class DispenseCountRepositoryTest {
         insertCount(txnId, StepState.VIAL, 0, imagePath = "${temporaryFolder.root.absolutePath}/missing.jpg")
 
         assertNull(repository.loadVialPhoto(txnId))
+    }
+
+    // ───────────────────────── back-count reasons ─────────────────────────
+
+    @Test
+    fun `saving reasons with no photo stores json with a null path`() = runTest {
+        val txnId = insertTxn()
+        val entries = listOf(ReasonCaseEntry("BCS_MISSING", 2))
+
+        repository.saveBackCountReasons(txnId, entries, evidenceStill = null, grayscale = false)
+
+        val json = db.dispenseTxnDao().getById(txnId)!!.reasonCasesJson
+        assertEquals(entries, ReasonCaseCodec.decode(json))
+        assertNull(ReasonCaseCodec.decodeEvidencePath(json))
+    }
+
+    @Test
+    fun `saving reasons with a photo stores a path whose file exists`() = runTest {
+        val photo = temporaryFolder.newFile("evidence.jpg")
+        mockkObject(HelperFunctions)
+        every { HelperFunctions.saveBitmapToFile(any(), any(), any(), any(), any()) } returns photo.absolutePath
+        val txnId = insertTxn()
+        val still: Bitmap = mockk(relaxed = true)
+
+        repository.saveBackCountReasons(txnId, listOf(ReasonCaseEntry("BCS_BROKEN", 1)), still, grayscale = true)
+
+        val path = ReasonCaseCodec.decodeEvidencePath(db.dispenseTxnDao().getById(txnId)!!.reasonCasesJson)
+        assertEquals(photo.absolutePath, path)
+        assertTrue(File(path!!).exists())
+        verify { HelperFunctions.saveBitmapToFile(any(), still, any(), "transaction_details", true) }
+    }
+
+    @Test
+    fun `reset clears the reasons column and deletes the evidence file`() = runTest {
+        val photo = temporaryFolder.newFile("evidence.jpg")
+        val txnId = insertTxn()
+        db.dispenseTxnDao().updateReasonCases(
+            txnId, ReasonCaseCodec.encode(listOf(ReasonCaseEntry("BCS_BROKEN", 1)), photo.absolutePath),
+        )
+
+        repository.reset(txnId)
+
+        assertFalse(photo.exists())
+        assertNull(db.dispenseTxnDao().getById(txnId)!!.reasonCasesJson)
     }
 
     // ───────────────────────── reset ─────────────────────────

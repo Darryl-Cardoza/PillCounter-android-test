@@ -62,7 +62,10 @@ import coil.request.ImageRequest
 import com.dispensesure.retail.R
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.labelRes
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.shortFillReasonOf
+import com.dispensesure.retail.feature.history.domain.reasonCaseLines
+import com.dispensesure.retail.feature.history.domain.reasonLabelRes
 import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.region.formatExpiry
 import com.dispensesure.retail.core.region.regionStringResource
@@ -101,6 +104,7 @@ fun DrugInfoSection(
     bottleList: List<DispenseBottle> = emptyList(),
     shortFillReason: String? = null,
     dispensedCount: Int? = null,
+    reasonCasesJson: String? = null,
     onImagePreview: (String) -> Unit = {},
 ) {
     val configuration = LocalConfiguration.current
@@ -128,6 +132,7 @@ fun DrugInfoSection(
         bottleList = bottleList,
         shortFillReason = shortFillReason,
         dispensedCount = dispensedCount,
+        reasonCasesJson = reasonCasesJson,
         onImagePreview = onImagePreview,
     )
 }
@@ -168,6 +173,7 @@ private fun DrugDetailLayout(
     bottleList: List<DispenseBottle>,
     shortFillReason: String?,
     dispensedCount: Int?,
+    reasonCasesJson: String?,
     onImagePreview: (String) -> Unit,
 ) {
     val dispensedPages = remember(bottleList, drugName, ndc, expiry, lotNo, serialNo, date, time) {
@@ -222,7 +228,7 @@ private fun DrugDetailLayout(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 TabletDrugInfoLeftContent(
-                    isSubstitute, requestedDrugName, requestedNdc, drugName, ndc, dispensedPages, note, collapsible
+                    isSubstitute, requestedDrugName, requestedNdc, drugName, ndc, dispensedPages, note, reasonCasesJson, collapsible
                 )
             }
 
@@ -234,7 +240,7 @@ private fun DrugDetailLayout(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 TabletDrugInfoRightContent(
-                    barcodeImages, vialImage, drugType, transactionDetails, targetCount, shortFillReason, dispensedCount, onImagePreview, collapsible
+                    barcodeImages, vialImage, drugType, transactionDetails, targetCount, shortFillReason, dispensedCount, reasonCasesJson, onImagePreview, collapsible
                 )
             }
         }
@@ -249,10 +255,10 @@ private fun DrugDetailLayout(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             TabletDrugInfoLeftContent(
-                isSubstitute, requestedDrugName, requestedNdc, drugName, ndc, dispensedPages, note, collapsible
+                isSubstitute, requestedDrugName, requestedNdc, drugName, ndc, dispensedPages, note, reasonCasesJson, collapsible
             )
             TabletDrugInfoRightContent(
-                barcodeImages, vialImage, drugType, transactionDetails, targetCount, shortFillReason, dispensedCount, onImagePreview, collapsible
+                barcodeImages, vialImage, drugType, transactionDetails, targetCount, shortFillReason, dispensedCount, reasonCasesJson, onImagePreview, collapsible
             )
         }
     }
@@ -267,6 +273,7 @@ private fun TabletDrugInfoLeftContent(
     ndc: String,
     dispensedPages: List<DispensedRecord>,
     note: String,
+    reasonCasesJson: String?,
     collapsible: Boolean = false,
 ) {
     SectionBox(
@@ -298,6 +305,27 @@ private fun TabletDrugInfoLeftContent(
             lineHeight = 20.sp
         )
     }
+
+    // Only back counts that needed reasons have this card.
+    val context = LocalContext.current
+    val reasonLines = remember(reasonCasesJson) {
+        reasonCaseLines(reasonCasesJson) { code -> reasonLabelRes(code)?.let(context::getString) ?: code }
+    }
+    if (reasonLines.isNotEmpty()) {
+        SectionBox(
+            title = stringResource(R.string.history_reason_title),
+            allowCollapse = collapsible,
+            defaultExpanded = true,
+            spacious = true,
+        ) {
+            Text(
+                text = reasonLines.joinToString("\n"),
+                color = AppTheme.extendedColors.textColor,
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
+        }
+    }
 }
 
 @Composable
@@ -309,6 +337,7 @@ private fun TabletDrugInfoRightContent(
     targetCount: Int?,
     shortFillReason: String?,
     dispensedCount: Int?,
+    reasonCasesJson: String?,
     onImagePreview: (String) -> Unit,
     collapsible: Boolean = false,
 ) {
@@ -405,6 +434,17 @@ private fun TabletDrugInfoRightContent(
                 onBatchImageClick = onImagePreview,
                 collapsible = collapsible,
             )
+        }
+    }
+
+    // The back-count reason photo, right below the remaining stock bottle count.
+    ReasonCaseCodec.decodeEvidencePath(reasonCasesJson)?.let { evidencePath ->
+        SectionBox(
+            title = stringResource(R.string.history_reason_photo_title),
+            allowCollapse = false,
+            defaultExpanded = true,
+        ) {
+            LandscapeSquareImage(imagePath = evidencePath, onClick = { onImagePreview(evidencePath) })
         }
     }
 

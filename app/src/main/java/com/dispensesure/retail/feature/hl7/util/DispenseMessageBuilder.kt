@@ -2,6 +2,7 @@ package com.dispensesure.retail.feature.hl7.util
 
 
 import android.util.Base64
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.isDispensedQuantityStep
 import com.dispensesure.retail.core.models.toImageLabel
@@ -260,7 +261,11 @@ object DispenseMessageBuilder {
                 totalCount = totalCount,
                 versionId = config.versionId,
             )
-            (imageObxRows + controlledHazardousObxRows + shortFillObxRows).forEach { obx ->
+            val reasonObxRows = buildReasonOBX(
+                setIdStart = imageObxRows.size + controlledHazardousObxRows.size + shortFillObxRows.size + 1,
+                txn = txn,
+            )
+            (imageObxRows + controlledHazardousObxRows + shortFillObxRows + reasonObxRows).forEach { obx ->
                 obx { b ->
                     b.setId = obx.setId
                     b.valueType = obx.valueType
@@ -383,7 +388,10 @@ object DispenseMessageBuilder {
         val barcodeImages = bottles
             .mapNotNull { it.barcodeImagePath?.takeIf { path -> path.isNotBlank() } }
             .map { path -> "/images/$path^Barcode Image^$drugCode" }
-        val imageList = stepImages + rawCropImages + barcodeImages
+        val reasonEntries = ReasonCaseCodec.decode(txn.reasonCasesJson)
+        val evidenceFile = ReasonCaseCodec.decodeEvidencePath(txn.reasonCasesJson)?.let { File(it).name }
+        val reasonImages = evidenceFile?.let { listOf("/images/$it^reason_evidence^$drugCode") }.orEmpty()
+        val imageList = stepImages + rawCropImages + barcodeImages + reasonImages
 
         // ZDS-24: one "ndc^qty^lot^expiry^serial^" row per scanned bottle, so the PMS can see
         // which stock bottles the fill came from. Android was sending none.
@@ -457,6 +465,8 @@ object DispenseMessageBuilder {
                 z.controlledSubstanceFlag = if (isControlledSubstance) "Y" else "N"
                 z.hazardousDrugFlag = if (isHazardousDrug) "Y" else "N"
                 if (imageList.isNotEmpty()) z.imageList = imageList
+                ReasonCaseWireFormat.backCount(txn.txnId.toString(), reasonEntries, evidenceFile)
+                    .takeIf { it.isNotEmpty() }?.let { z.reasonCases = it }
                 z.facilityNumber = config.sendingFacility
             }
         }
@@ -543,6 +553,35 @@ object DispenseMessageBuilder {
                 resultStatus = "F",
                 units = null,
             )
+        )
+    }
+
+    /** One REASON_CODE row per back-count reason (OBX-5 = code ^ quantity), then REASON_IMG when a photo exists. */
+    private fun buildReasonOBX(setIdStart: Int, txn: DispenseTxnEntity): List<ObxRow> {
+        val entries = ReasonCaseCodec.decode(txn.reasonCasesJson)
+        if (entries.isEmpty()) return emptyList()
+        val rows = entries.mapIndexed { index, entry ->
+            ObxRow(
+                setId = (setIdStart + index).toString(),
+                valueType = "CE",
+                observationId = "REASON_CODE",
+                observationText = null,
+                observationValue = entry.code,
+                observationValueText = entry.quantity.toString(),
+                resultStatus = "F",
+                units = null,
+            )
+        }
+        val evidenceFile = ReasonCaseCodec.decodeEvidencePath(txn.reasonCasesJson)?.let { File(it).name }
+            ?: return rows
+        return rows + ObxRow(
+            setId = (setIdStart + entries.size).toString(),
+            valueType = "RP",
+            observationId = "REASON_IMG",
+            observationText = null,
+            observationValue = "/images/$evidenceFile",
+            resultStatus = "F",
+            units = null,
         )
     }
 

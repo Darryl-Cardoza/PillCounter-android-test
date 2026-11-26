@@ -85,6 +85,7 @@ fun HistoryDetailScreen(
                 barcodeImage = bottleList.firstOrNull()?.barcodeImagePath,
                 targetCount = uiState.txnInfo?.targetCount,
                 shortFillReason = uiState.txnInfo?.shortFillReason,
+                reasonCasesJson = uiState.txnInfo?.reasonCasesJson,
                 dispensedCount = uiState.txnInfo?.dispensedCount,
                 transactionDetails = uiState.txnInfo?.counts ?: emptyList(),
                 drugType = uiState.txnInfo?.drugType,

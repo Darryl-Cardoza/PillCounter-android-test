@@ -1,6 +1,7 @@
 package com.dispensesure.retail.feature.dispense.domain
 
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.models.BackCountDiscrepancy
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.StepState.CONTAINER_INITIATE
 import com.dispensesure.retail.core.models.StepState.CONTAINER_PENDING
@@ -255,14 +256,32 @@ class DispenseWorkflowTest {
     }
 
     @Test
-    fun `a back count short of its target asks first`() {
-        assertEquals(DoneOutcome.ConfirmMismatch, onDone(CONTAINER_PENDING, countedTotal = 3, stepTarget = 5))
+    fun `back count equal finishes`() {
+        assertEquals(DoneOutcome.Finish, onDone(CONTAINER_PENDING, countedTotal = 5, stepTarget = 5))
     }
 
     @Test
-    fun `a back count on or over its target finishes`() {
-        assertEquals(DoneOutcome.Finish, onDone(CONTAINER_PENDING, countedTotal = 5, stepTarget = 5))
-        assertEquals(DoneOutcome.Finish, onDone(CONTAINER_PENDING, countedTotal = 6, stepTarget = 5))
+    fun `back count short opens the reason popup with a shortfall`() {
+        assertEquals(
+            DoneOutcome.NeedsBackCountReason(BackCountDiscrepancy.Shortfall(2)),
+            onDone(CONTAINER_PENDING, countedTotal = 3, stepTarget = 5),
+        )
+    }
+
+    @Test
+    fun `back count over opens the reason popup with a surplus`() {
+        assertEquals(
+            DoneOutcome.NeedsBackCountReason(BackCountDiscrepancy.Surplus(1)),
+            onDone(CONTAINER_PENDING, countedTotal = 6, stepTarget = 5),
+        )
+    }
+
+    @Test
+    fun `back count zero counted is a full shortfall`() {
+        assertEquals(
+            DoneOutcome.NeedsBackCountReason(BackCountDiscrepancy.Shortfall(70)),
+            onDone(CONTAINER_PENDING, countedTotal = 0, stepTarget = 70),
+        )
     }
 
     @Test
@@ -274,24 +293,24 @@ class DispenseWorkflowTest {
 
     @Test
     fun `finishing with nothing counted saves nothing`() {
-        assertEquals(FinishOutcome.NoCounts, DispenseWorkflow.finish(0, true, TARGET_VERIFICATION, 0, 0))
+        assertEquals(FinishOutcome.NoCounts, DispenseWorkflow.finish(0, true))
     }
 
     @Test
     fun `finishing asks for a note when the setting is on`() {
-        assertEquals(FinishOutcome.AskNote, DispenseWorkflow.finish(30, true, VIAL, 0, 0))
+        assertEquals(FinishOutcome.AskNote, DispenseWorkflow.finish(30, true))
     }
 
     @Test
-    fun `finishing a short back count asks for a note`() {
-        assertEquals(FinishOutcome.AskNote, DispenseWorkflow.finish(30, false, CONTAINER_PENDING, 5, 3))
+    fun `finish with notes setting off and back count short completes`() {
+        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30, false))
     }
 
     @Test
     fun `finishing otherwise completes`() {
-        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30, false, VIAL, 0, 0))
+        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30, false))
         // Short, but not on the back count.
-        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30, false, TARGET_VERIFICATION, 30, 20))
+        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30, false))
     }
 
     // ─────────────────────────── offerSkipBackCount ───────────────────────────

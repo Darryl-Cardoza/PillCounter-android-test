@@ -14,6 +14,8 @@ import com.dispensesure.retail.R
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.labelRes
 import com.dispensesure.retail.core.models.shortFillReasonOf
+import com.dispensesure.retail.feature.history.domain.reasonCaseLines
+import com.dispensesure.retail.feature.history.domain.reasonLabelRes
 import com.dispensesure.retail.core.room.models.dtos.DispenseCountInfo
 import com.dispensesure.retail.core.room.models.dtos.DispenseTxnDetail
 import com.dispensesure.retail.core.utils.common.DateFormats
@@ -222,6 +224,13 @@ class DrugHistoryDetailPdfExporter(private val context: Context) {
             }
 
             ctx.y = drawNotesCard(ctx, txn.note ?: "")
+            val reasonLines = reasonCaseLines(txn.reasonCasesJson) { code ->
+                reasonLabelRes(code)?.let(context::getString) ?: code
+            }
+            if (reasonLines.isNotEmpty()) {
+                ctx.y += 10f
+                ctx.y = drawReasonCard(ctx, reasonLines)
+            }
 
             ctx.close()
             FileOutputStream(file).use { pdf.writeTo(it) }
@@ -475,14 +484,20 @@ class DrugHistoryDetailPdfExporter(private val context: Context) {
 
     // ── Notes card (wrapping text) ────────────────────────────────────────────
 
-    private fun drawNotesCard(ctx: Ctx, note: String): Float {
+    private fun drawNotesCard(ctx: Ctx, note: String): Float =
+        drawTextCard(ctx, context.getString(R.string.notes), note.ifBlank { "—" })
+
+    // Back-count reasons, one per line, in the same card as the notes.
+    private fun drawReasonCard(ctx: Ctx, lines: List<String>): Float =
+        drawTextCard(ctx, context.getString(R.string.history_reason_title), lines.joinToString("\n"))
+
+    private fun drawTextCard(ctx: Ctx, title: String, body: String): Float {
         val contentW  = (pageW - 2 * mH - 24f).toInt()
         val textPaint = TextPaint().apply {
             color = C_TEXT_DARK; textSize = 11f; isAntiAlias = true
         }
-        val displayNote = note.ifBlank { "—" }
         val layout = StaticLayout.Builder
-            .obtain(displayNote, 0, displayNote.length, textPaint, contentW)
+            .obtain(body, 0, body.length, textPaint, contentW)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(2f, 1f)
             .setIncludePad(false)
@@ -502,7 +517,7 @@ class DrugHistoryDetailPdfExporter(private val context: Context) {
         ctx.cv.drawRoundRect(RectF(left, top, right, top + ROW_SECTION_HDR), 10f, 10f, fp(C_LGRAY))
         ctx.cv.drawLine(left, top + ROW_SECTION_HDR, right, top + ROW_SECTION_HDR, sp(C_DIVIDER))
         bp(C_TEXT_DARK, 11f).also { it.letterSpacing = 0.04f }.let {
-            ctx.cv.drawText(context.getString(R.string.notes), ix, bl(top, ROW_SECTION_HDR, it), it)
+            ctx.cv.drawText(title, ix, bl(top, ROW_SECTION_HDR, it), it)
         }
 
         ctx.cv.save()

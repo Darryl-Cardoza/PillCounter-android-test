@@ -3,13 +3,14 @@ package com.dispensesure.retail.feature.dispense.domain
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseStage
 
 /** What a back press on the dispense screen does. */
-enum class BackPressOutcome { CloseHistory, ResumeFromIdle, ReturnToQueue, LeaveToDashboard, PopBack }
+enum class BackPressOutcome { CancelEvidence, CloseHistory, ResumeFromIdle, ReturnToQueue, LeaveToDashboard, PopBack }
 
 /** The dispense screen's back rules. Values in, an outcome out. */
 object DispenseBackPress {
 
     /**
      * Device-back priority order:
+     *  0. During the back-count photo step, go back to the reason popup.
      *  1. If the history view is open, dismiss it (return to camera + pill panel).
      *  2. If the idle overlay is up, just resume — back on a paused screen must
      *     not leave it.
@@ -22,7 +23,9 @@ object DispenseBackPress {
         isIdleOverlayShown: Boolean,
         stage: DispenseStage,
         isFromQueue: Boolean,
+        isEvidenceCapture: Boolean = false,
     ): BackPressOutcome = when {
+        isEvidenceCapture -> BackPressOutcome.CancelEvidence
         isHistoryShown -> BackPressOutcome.CloseHistory
         isIdleOverlayShown -> BackPressOutcome.ResumeFromIdle
         stage == DispenseStage.QUEUE -> BackPressOutcome.LeaveToDashboard

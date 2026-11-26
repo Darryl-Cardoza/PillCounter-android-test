@@ -1,0 +1,31 @@
+package com.dispensesure.retail.feature.history.domain
+
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ReasonCaseLinesTest {
+
+    private val labels = mapOf("BCS_BROKEN" to "Broken", "BCS_MISSING" to "Missing")
+
+    @Test
+    fun `lines show label and quantity`() {
+        val json = ReasonCaseCodec.encode(listOf(ReasonCaseEntry("BCS_MISSING", 1), ReasonCaseEntry("BCS_BROKEN", 3)))
+
+        assertEquals(listOf("Missing x 1", "Broken x 3"), reasonCaseLines(json) { labels.getValue(it) })
+    }
+
+    @Test
+    fun `unknown code falls back to the raw code`() {
+        val json = ReasonCaseCodec.encode(listOf(ReasonCaseEntry("ZZZ_NEW", 2)))
+
+        assertEquals(listOf("ZZZ_NEW x 2"), reasonCaseLines(json) { it })
+    }
+
+    @Test
+    fun `null and bad json give none`() {
+        assertEquals(emptyList<String>(), reasonCaseLines(null) { it })
+        assertEquals(emptyList<String>(), reasonCaseLines("garbage") { it })
+    }
+}

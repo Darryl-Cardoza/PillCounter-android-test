@@ -526,6 +526,7 @@ interface DispenseTxnDao {
         pct.dosageEndDate,
         pct.dispensedCount,
         pct.shortFillReason,
+        pct.reasonCasesJson,
         CASE WHEN pct.isSubstitute = 1 AND subDrug.drugImagePath IS NOT NULL
              THEN subDrug.drugImagePath ELSE dm.drugImagePath END AS drugImage
     FROM dispense_txn AS pct
@@ -564,6 +565,7 @@ interface DispenseTxnDao {
         isGlovesPresent = 0,
         dispensedCount = NULL,
         shortFillReason = NULL,
+        reasonCasesJson = NULL,
         updatedAt = :now
     WHERE txnId = :txnId
     """
@@ -581,6 +583,10 @@ interface DispenseTxnDao {
         reason: String,
         now: Long = System.currentTimeMillis()
     )
+
+    /** Saves the back-count reasons JSON; null clears it. */
+    @Query("UPDATE dispense_txn SET reasonCasesJson = :json, updatedAt = :now WHERE txnId = :txnId")
+    suspend fun updateReasonCases(txnId: Long, json: String?, now: Long = System.currentTimeMillis())
 
     @Query("UPDATE dispense_txn SET hl7MessageControlId = :messageControlId WHERE txnId = :txnId")
     suspend fun updateHl7MessageControlId(txnId: Long, messageControlId: String)

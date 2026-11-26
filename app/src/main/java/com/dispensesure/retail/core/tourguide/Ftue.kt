@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 const val PMS_STEP_ID = "pms"
 const val NOTE_STEP_ID = "d_note"
+const val REASON_STEP_ID = "d_reason"
 const val BUCKET_STEP_ID = "s_bucket"
 
 /** How long a demo action may wait on the app (a scan result, a saved photo) before the step fails. */
@@ -94,6 +95,7 @@ private val DISPENSE_STEPS = listOf(
     TourStep("d_verify_rx", R.string.tour_title_verify_rx_proceed, R.string.tour_desc_verify_rx_proceed, TourSection.DISPENSE, setOf("verify_rx_proceed")),
     TourStep("d_scan_container", R.string.tour_title_scan_container, R.string.tour_desc_scan_container, TourSection.DISPENSE, setOf("camera_preview"), TooltipEdge.BOTTOM),
     TourStep("d_count", R.string.tour_title_count_add_circle, R.string.tour_desc_count_add_circle, TourSection.DISPENSE, setOf("count_add_circle")),
+    TourStep(REASON_STEP_ID, R.string.tour_title_reason, R.string.tour_desc_reason, TourSection.DISPENSE, setOf("reason_dialog_actions")),
     TourStep(NOTE_STEP_ID, R.string.tour_title_add_note_actions, R.string.tour_desc_add_note_actions, TourSection.DISPENSE, setOf("add_note_actions")),
 )
 

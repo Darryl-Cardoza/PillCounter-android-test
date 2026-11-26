@@ -249,25 +249,6 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
         coVerify(exactly = 1) { dispenseCountRepository.complete(42L) }
     }
 
-    @Test
-    fun `a short back count asks before finishing, and Yes goes on to finish`() = runTest {
-        startCounting(dispenseTxn(targetCount = 10))
-        setState {
-            it.copy(steps = listOf(StepState.VIAL, StepState.CONTAINER_PENDING), currentStep = StepState.CONTAINER_PENDING, targetCount = 5)
-        }
-
-        viewModel.onAction(DispenseCountAction.DoneTapped)
-        assertTrue(viewModel.uiState.value.showCountMismatchDialog)
-
-        coEvery { dispenseCountRepository.totalPillCount(any()) } returns 10
-        viewModel.onAction(DispenseCountAction.CountMismatchConfirmed)
-        advanceUntilIdle()
-
-        assertFalse(viewModel.uiState.value.showCountMismatchDialog)
-        // Still short on the back count, so the note is asked for.
-        assertTrue(viewModel.uiState.value.showNotesDialog)
-    }
-
     // ─────────────────────────── Bottle rescans ───────────────────────────
 
     private val firstBottle = DispenseBottle(lotNumber = "L1", expirationDate = "04-30-2028", serialNumber = "S1", txnId = 42L)
