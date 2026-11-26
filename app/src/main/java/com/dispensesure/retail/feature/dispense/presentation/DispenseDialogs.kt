@@ -5,10 +5,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.models.DispenseShortFillReason
+import com.dispensesure.retail.core.models.labelRes
 import com.dispensesure.retail.core.region.regionStringResource
 import com.dispensesure.retail.core.scanning.logic.TrayColor
 import com.dispensesure.retail.core.scanning.presentation.compose.AddNoteDialog
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.CommonDialog
+import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.CommonSingleSelectDialog
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountUiState
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowAction
@@ -51,6 +54,17 @@ fun DispenseCountDialogs(
             cancelText = stringResource(R.string.no),
             onConfirm = { onCountAction(DispenseCountAction.CountMismatchConfirmed) },
             onCancel = { onCountAction(DispenseCountAction.CountMismatchDismissed) },
+        )
+    }
+
+    if (countState.showShortFillDialog) {
+        CommonSingleSelectDialog(
+            title = stringResource(R.string.short_fill_title),
+            options = DispenseShortFillReason.entries.map { reason -> stringResource(reason.labelRes()) },
+            onCancel = { onCountAction(DispenseCountAction.ShortFillDismissed) },
+            onOk = { index ->
+                onCountAction(DispenseCountAction.ShortFillConfirmed(DispenseShortFillReason.entries[index]))
+            },
         )
     }
 

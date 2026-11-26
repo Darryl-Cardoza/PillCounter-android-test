@@ -254,7 +254,13 @@ object DispenseMessageBuilder {
                 isControlledSubstance = isControlledSubstance,
                 isHazardousDrug = isHazardousDrug
             )
-            (imageObxRows + controlledHazardousObxRows).forEach { obx ->
+            val shortFillObxRows = buildShortFillOBX(
+                setIdStart = imageObxRows.size + controlledHazardousObxRows.size + 1,
+                txn = txn,
+                totalCount = totalCount,
+                versionId = config.versionId,
+            )
+            (imageObxRows + controlledHazardousObxRows + shortFillObxRows).forEach { obx ->
                 obx { b ->
                     b.setId = obx.setId
                     b.valueType = obx.valueType
@@ -431,6 +437,10 @@ object DispenseMessageBuilder {
                         else -> "Partial"
                     }
                 }
+                shortFillOf(txn, totalCount)?.let { (reason, requested) ->
+                    z.requestedQuantity = requested
+                    z.shortFillReason = reason
+                }
                 // The count's real start, not the send time — sending `now` for both made every
                 // dispense look instantaneous.
                 z.startTime = txn.createdAt.takeIf { it > 0 }?.let { hl7Timestamp(it) } ?: now
@@ -500,6 +510,41 @@ object DispenseMessageBuilder {
     // =========================================================
     // Private helpers
     // =========================================================
+
+    /** The short-fill reason code and requested quantity, only when a reason is saved and the count is under target. */
+    private fun shortFillOf(txn: DispenseTxnEntity, totalCount: Int): Pair<String, String>? {
+        val reason = txn.shortFillReason?.takeIf { it.isNotBlank() } ?: return null
+        val target = txn.targetCount ?: return null
+        return if (totalCount < target) reason to target.toString() else null
+    }
+
+    /**
+     * One SHORT_FILL row: OBX-5 = reason code ^ requested quantity (e.g. `DSF_IOU^30`). Needs HL7 2.4
+     * or later; older versions get no row.
+     */
+    private fun buildShortFillOBX(
+        setIdStart: Int,
+        txn: DispenseTxnEntity,
+        totalCount: Int,
+        versionId: String,
+    ): List<ObxRow> {
+        val (reason, requested) = shortFillOf(txn, totalCount) ?: return emptyList()
+        val parts = versionId.split(".").mapNotNull { it.toIntOrNull() }
+        val supportsRow = parts.size >= 2 && (parts[0] > 2 || (parts[0] == 2 && parts[1] >= 4))
+        if (!supportsRow) return emptyList()
+        return listOf(
+            ObxRow(
+                setId = setIdStart.toString(),
+                valueType = "CE",
+                observationId = "SHORT_FILL",
+                observationText = null,
+                observationValue = reason,
+                observationValueText = requested,
+                resultStatus = "F",
+                units = null,
+            )
+        )
+    }
 
     private data class ObxRow(
         val setId: String,

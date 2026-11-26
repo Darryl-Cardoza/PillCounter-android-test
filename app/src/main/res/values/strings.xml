@@ -428,6 +428,12 @@
     <string name="confirm_steps_completion">Confirm Steps Completion</string>
     <string name="the_counted_quantity_does_not_match_the_target_count">The counted quantity does not match the target count. Do you want to proceed?</string>
     <string name="count_mismatch">Count Mismatch</string>
+    <string name="zero_count_cannot_proceed">Cannot complete with zero pills counted</string>
+    <string name="short_fill_title">Reason for Short Count</string>
+    <string name="short_fill_partial">Partial Fill</string>
+    <string name="short_fill_iou">IOU — Out of Stock</string>
+    <string name="history_requested_count">Requested: %1$d</string>
+    <string name="history_short_fill_reason">Reason: %1$s</string>
 
     <!--    Bottle rescan during counting -->
     <string name="new_bottle_detected">New Bottle Detected</string>
@@ -455,6 +461,7 @@
     <string name="sync_all">SYNC ALL</string>
     <string name="no_unsynced_transactions">No unsynced transactions</string>
     <string name="pills_count_should_be_greater_than_target_count">Pills count should be greater than target count</string>
+    <string name="pills_count_should_match_target_count">Pill count must match the target count</string>
     <string name="pill_count">PILL COUNT</string>
     <string name="initial_stock_bottle_count">INITIAL CONTAINER COUNT</string>
     <string name="substitute_drug_details">SUBSTITUTE DRUG DETAILS</string>

@@ -12,7 +12,9 @@ import com.dispensesure.retail.core.audit.model.NoteAdded
 import com.dispensesure.retail.core.audit.model.NoteSkipped
 import com.dispensesure.retail.core.audit.model.VialPhotoMode
 import com.dispensesure.retail.core.audit.model.VialPhotoSaved
+import com.dispensesure.retail.core.models.DispenseShortFillReason
 import com.dispensesure.retail.core.models.StepState
+import com.dispensesure.retail.core.models.effectiveTargetCount
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.models.dtos.DispenseTxnDetail
 import com.dispensesure.retail.core.scanning.domain.model.DispenseBottle
@@ -104,6 +106,14 @@ class DispenseCountViewModel @Inject constructor(
     // The txn being counted, as last loaded. Null before counting starts and after a reset.
     private var loadedTxn: DispenseTxnDetail? = null
 
+    // True while a Partial / IOU reason is being written; Proceed waits so it cannot ask again.
+    private var isSavingShortFill = false
+
+    // The target later steps measure against: the dispensed count once a short-fill reason is saved.
+    private fun effectiveTarget(): Int? = loadedTxn?.let {
+        effectiveTargetCount(it.targetCount, it.dispensedCount, it.shortFillReason)
+    }
+
     // The dispense txn every count, photo and flag is saved on. The flow sends it with each stage.
     private var activeTxnId = 0L
 
@@ -188,6 +198,11 @@ class DispenseCountViewModel @Inject constructor(
             DispenseCountAction.CountMismatchDismissed -> {
                 engine.resumeFromIdle()
                 _uiState.update { it.copy(showCountMismatchDialog = false) }
+            }
+            is DispenseCountAction.ShortFillConfirmed -> onShortFillConfirmed(action.reason)
+            DispenseCountAction.ShortFillDismissed -> {
+                engine.resumeDetection()
+                _uiState.update { it.copy(showShortFillDialog = false) }
             }
             DispenseCountAction.AddBottleConfirmed -> onAddBottleConfirmed()
             DispenseCountAction.AddBottleDismissed -> dismissBottleDialog(isAddDialog = true)
@@ -315,7 +330,7 @@ class DispenseCountViewModel @Inject constructor(
                         strength = txnInfo?.strength.orEmpty(),
                         dosageForm = txnInfo?.dosageForm.orEmpty(),
                         bucketId = txnInfo?.bucketId?.takeIf { b -> b.isNotBlank() },
-                        targetCount = txnInfo?.targetCount ?: 0,
+                        targetCount = effectiveTarget() ?: 0,
                         showTargetCountDialog = shouldShowDialog,
                         drugImage = txnInfo?.drugImage.orEmpty(),
                     )
@@ -372,7 +387,7 @@ class DispenseCountViewModel @Inject constructor(
                             activeTxnId, StepState.CONTAINER_INITIATE
                         )
 
-                        val remainingPills = countedPills - (loadedTxn?.targetCount ?: 0)
+                        val remainingPills = countedPills - (effectiveTarget() ?: 0)
 
                         _uiState.update {
                             it.copy(targetCount = remainingPills.coerceAtLeast(0))
@@ -442,7 +457,7 @@ class DispenseCountViewModel @Inject constructor(
         if (next == StepState.CONTAINER_PENDING) {
             redoVialStill()
             engine.resumeFromIdle()
-            _uiState.update { it.copy(targetCount = loadedTxn?.targetCount ?: 0) }
+            _uiState.update { it.copy(targetCount = effectiveTarget() ?: 0) }
         }
 
         // Clear the previous step's history/running total BEFORE wiring up the
@@ -526,13 +541,16 @@ class DispenseCountViewModel @Inject constructor(
     }
 
     private fun onDoneTapped() {
+        if (isSavingShortFill) return
         val state = _uiState.value
         val doneOutcome = DispenseWorkflow.onDone(
             step = state.currentStep,
             countedTotal = state.totalCount,
             stepTarget = state.targetCount,
-            orderTarget = loadedTxn?.targetCount,
+            orderTarget = effectiveTarget(),
             isTxnLoaded = loadedTxn != null,
+            isControlled = dispenseStepResolver.isControlled(loadedTxn?.drugType),
+            hasShortFillReason = !loadedTxn?.shortFillReason.isNullOrBlank(),
         )
         when (doneOutcome) {
             DoneOutcome.Next -> moveNextStep()
@@ -543,6 +561,10 @@ class DispenseCountViewModel @Inject constructor(
             }
             is DoneOutcome.Error -> showToast(doneOutcome.text)
             DoneOutcome.Ignored -> Unit
+            DoneOutcome.NeedsShortFillReason -> {
+                _uiState.update { it.copy(showShortFillDialog = true) }
+                engine.pauseDetection()
+            }
         }
     }
 
@@ -687,6 +709,34 @@ class DispenseCountViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 logger.e("Failed to delete transaction detail. Id=$countId", e, event = LogEvent.PILL_COUNT_FAILED)
+            }
+        }
+    }
+
+    /** Saves the reason and the pills counted so far, then every later step measures against that count. */
+    private fun onShortFillConfirmed(reason: DispenseShortFillReason) {
+        // A second tap on OK lands before the popup is gone; only the first one counts.
+        if (!_uiState.value.showShortFillDialog) return
+        val dispensed = _uiState.value.totalCount
+        _uiState.update { it.copy(showShortFillDialog = false) }
+        isSavingShortFill = true
+        viewModelScope.launch {
+            try {
+                dispenseCountRepository.saveShortFill(activeTxnId, dispensed, reason)
+                loadedTxn = loadedTxn?.copy(dispensedCount = dispensed, shortFillReason = reason.code)
+                _uiState.update { it.copy(targetCount = dispensed) }
+                logger.i("Short fill saved. Reason=${reason.code}, Dispensed=$dispensed")
+                // The popup paused detection; the next step needs it back (the vial step pauses it again).
+                engine.resumeDetection()
+                moveNextStep()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.e("Failed to save short fill", e, event = LogEvent.PILL_COUNT_FAILED)
+                engine.resumeDetection()
+                showGenericError()
+            } finally {
+                isSavingShortFill = false
             }
         }
     }
@@ -973,7 +1023,7 @@ class DispenseCountViewModel @Inject constructor(
                 )
                 // A second Done that got here after the first one moved on has nothing left to do.
                 if (_uiState.value.currentStep != StepState.VIAL) return@launch
-                if (DispenseWorkflow.offerSkipBackCount(_uiState.value.steps, poured, loadedTxn?.targetCount ?: 0)) {
+                if (DispenseWorkflow.offerSkipBackCount(_uiState.value.steps, poured, effectiveTarget() ?: 0)) {
                     if (FtueController.state.isActive) {
                         // Tutorial: this dialog is real business UI the tour doesn't
                         // gate/explain — an extra manual tap here interrupts the guided

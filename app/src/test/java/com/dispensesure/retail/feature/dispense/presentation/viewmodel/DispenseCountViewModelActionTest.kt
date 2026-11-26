@@ -273,7 +273,7 @@ class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
 
     // SCAN_VM_036
     @Test
-    fun `Done below the pour-out target shows the target toast`() = runTest {
+    fun `Done with nothing poured out shows the zero toast`() = runTest {
         startCounting(dispenseTxn(targetCount = 10))
         setState { it.copy(currentStep = StepState.CONTAINER_INITIATE) }
         val effects = collectEffects()
@@ -281,7 +281,7 @@ class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
         viewModel.onAction(DispenseCountAction.DoneTapped)
 
         assertEquals(
-            listOf(DispenseCountEffect.ShowToast(R.string.pills_count_should_be_greater_than_target_count)),
+            listOf(DispenseCountEffect.ShowToast(R.string.zero_count_cannot_proceed)),
             effects
         )
         assertEquals(StepState.CONTAINER_INITIATE, viewModel.uiState.value.currentStep)

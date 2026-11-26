@@ -11,7 +11,9 @@ import com.dispensesure.retail.core.events.DomainEvent
 import com.dispensesure.retail.core.events.DomainEventBus
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
 import com.dispensesure.retail.core.models.DISPENSED_QUANTITY_STEP
+import com.dispensesure.retail.core.models.DispenseShortFillReason
 import com.dispensesure.retail.core.models.StepState
+import com.dispensesure.retail.core.models.effectiveTargetCount
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.AppDatabase
 import com.dispensesure.retail.core.room.dao.DispenseCountDao
@@ -33,6 +35,7 @@ import com.dispensesure.retail.core.utils.common.OverlayUtils
 import com.dispensesure.retail.core.utils.common.deleteFilesQuietly
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.logger.LogEvent
+import com.dispensesure.retail.feature.dispense.domain.DispenseWorkflow
 import com.dispensesure.retail.feature.hl7.data.repository.DispenseHl7Repository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -75,6 +78,9 @@ class DispenseCountRepository @Inject constructor(
     suspend fun saveTargetCount(txnId: Long, targetCount: Int) = dispenseTxnDao.updateTargetCount(txnId, targetCount)
 
     suspend fun saveNote(txnId: Long, note: String) = dispenseTxnDao.updateNote(txnId, note)
+
+    suspend fun saveShortFill(txnId: Long, dispensedCount: Int, reason: DispenseShortFillReason) =
+        dispenseTxnDao.updateShortFill(txnId, dispensedCount, reason.code)
 
     suspend fun saveStep(txnId: Long, step: StepState) = dispenseTxnDao.updateWorkflowStep(txnId, step.name)
 
@@ -344,8 +350,11 @@ class DispenseCountRepository @Inject constructor(
         // recount steps count other pills and used to push this past the target.
         val dispensedCount = dispenseCountDao
             .getPillCountForStep(txnId, DISPENSED_QUANTITY_STEP.name)
-        val status =
-            if (txn.targetCount != null && dispensedCount < txn.targetCount) CountStatus.PARTIAL else CountStatus.COMPLETED
+        // A saved short-fill reason moves the target down to what was dispensed, so it ends COMPLETED.
+        val status = DispenseWorkflow.completionStatus(
+            dispensedCount,
+            effectiveTargetCount(txn.targetCount, txn.dispensedCount, txn.shortFillReason),
+        )
 
         // Stamp who ran this count now, not at send time: an unsynced txn resent later
         // must still report this operator, not whoever is at the device then.
@@ -360,7 +369,9 @@ class DispenseCountRepository @Inject constructor(
         } else {
             dispenseTxnDao.updateTxnStatus(txnId, status)
         }
-        auditLogger.logOutsideTour(DispenseCompleted(txnId, status.name, dispensed = dispensedCount, target = txn.targetCount))
+        auditLogger.logOutsideTour(
+            DispenseCompleted(txnId, status.name, dispensed = dispensedCount, target = txn.targetCount, shortFillReason = txn.shortFillReason)
+        )
         if (status == CountStatus.COMPLETED && AnalyticsService.isEnabled) {
             domainEventBus.tryPost(DomainEvent.DispenseCompleted(txnId))
         }

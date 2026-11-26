@@ -524,6 +524,8 @@ interface DispenseTxnDao {
         pct.rxNo,
         pct.dosageStartDate,
         pct.dosageEndDate,
+        pct.dispensedCount,
+        pct.shortFillReason,
         CASE WHEN pct.isSubstitute = 1 AND subDrug.drugImagePath IS NOT NULL
              THEN subDrug.drugImagePath ELSE dm.drugImagePath END AS drugImage
     FROM dispense_txn AS pct
@@ -560,11 +562,25 @@ interface DispenseTxnDao {
         substitutedDrugId = NULL,
         hazardousTrayDetected = NULL,
         isGlovesPresent = 0,
+        dispensedCount = NULL,
+        shortFillReason = NULL,
         updatedAt = :now
     WHERE txnId = :txnId
     """
     )
     suspend fun resetForRecount(txnId: Long, now: Long = System.currentTimeMillis())
+
+    /** Saves the short-fill reason and the pills actually dispensed; later steps measure against this count. */
+    @Query(
+        "UPDATE dispense_txn SET dispensedCount = :dispensedCount, shortFillReason = :reason, " +
+            "updatedAt = :now WHERE txnId = :txnId"
+    )
+    suspend fun updateShortFill(
+        txnId: Long,
+        dispensedCount: Int,
+        reason: String,
+        now: Long = System.currentTimeMillis()
+    )
 
     @Query("UPDATE dispense_txn SET hl7MessageControlId = :messageControlId WHERE txnId = :txnId")
     suspend fun updateHl7MessageControlId(txnId: Long, messageControlId: String)

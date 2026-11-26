@@ -7,6 +7,7 @@ import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.scanning.domain.model.DecodedScan
 import com.dispensesure.retail.core.scanning.domain.model.DispenseBottle
+import com.dispensesure.retail.core.scanning.domain.model.TxnDetail
 import com.dispensesure.retail.core.scanning.engine.frameForTest
 import com.dispensesure.retail.core.scanning.engine.lastAddSignatureForTest
 import com.dispensesure.retail.core.scanning.engine.putFrameForTest
@@ -132,8 +133,15 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
 
     @Test
     fun `Done on a met target moves to the next step and saves it`() = runTest {
-        startCounting(dispenseTxn(targetCount = 0))
-        setState { it.copy(steps = listOf(StepState.TARGET_VERIFICATION, StepState.VIAL), currentStep = StepState.TARGET_VERIFICATION) }
+        startCounting(dispenseTxn(targetCount = 30))
+        setState {
+            it.copy(
+                steps = listOf(StepState.TARGET_VERIFICATION, StepState.VIAL),
+                currentStep = StepState.TARGET_VERIFICATION,
+                targetCount = 30,
+                stepCounts = countedPills(30),
+            )
+        }
 
         viewModel.onAction(DispenseCountAction.DoneTapped)
         advanceUntilIdle()
@@ -143,9 +151,38 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
     }
 
     @Test
+    fun `Done on the prescribed count with nothing counted shows the zero toast and stays`() = runTest {
+        startCounting(dispenseTxn(targetCount = 30))
+        setState {
+            it.copy(
+                steps = listOf(StepState.TARGET_VERIFICATION, StepState.VIAL),
+                currentStep = StepState.TARGET_VERIFICATION,
+                targetCount = 30,
+            )
+        }
+        val effects = collectEffects()
+
+        viewModel.onAction(DispenseCountAction.DoneTapped)
+        advanceUntilIdle()
+
+        assertEquals(listOf(DispenseCountEffect.ShowToast(R.string.zero_count_cannot_proceed)), effects)
+        assertEquals(StepState.TARGET_VERIFICATION, viewModel.uiState.value.currentStep)
+    }
+
+    private fun countedPills(count: Int) = listOf(
+        TxnDetail(
+            txnDetailId = 1L,
+            count = count,
+            createdAt = 0L,
+            image = null,
+            type = StepState.TARGET_VERIFICATION,
+        ),
+    )
+
+    @Test
     fun `Done on the last step with nothing counted shows the no-transaction toast`() = runTest {
         startCounting(dispenseTxn(targetCount = 0))
-        setState { it.copy(steps = listOf(StepState.TARGET_VERIFICATION), currentStep = StepState.TARGET_VERIFICATION) }
+        setState { it.copy(steps = listOf(StepState.VIAL), currentStep = StepState.VIAL) }
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 0
         val effects = collectEffects()
 
@@ -158,7 +195,7 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
     @Test
     fun `Done with an empty step list goes straight to finishing`() = runTest {
         startCounting(dispenseTxn(targetCount = 0))
-        setState { it.copy(steps = emptyList(), currentStep = StepState.TARGET_VERIFICATION) }
+        setState { it.copy(steps = emptyList(), currentStep = StepState.VIAL) }
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 0
         val effects = collectEffects()
 
@@ -171,8 +208,15 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
     @Test
     fun `Done on the last step shows the notes dialog when the notes setting is on`() = runTest {
         // HL7 txns used to skip the notes prompt; the setting is now the only gate.
-        startCounting(dispenseTxn(targetCount = 0, isComingFromHL7 = true))
-        setState { it.copy(steps = listOf(StepState.TARGET_VERIFICATION), currentStep = StepState.TARGET_VERIFICATION) }
+        startCounting(dispenseTxn(targetCount = 30, isComingFromHL7 = true))
+        setState {
+            it.copy(
+                steps = listOf(StepState.TARGET_VERIFICATION),
+                currentStep = StepState.TARGET_VERIFICATION,
+                targetCount = 30,
+                stepCounts = countedPills(30),
+            )
+        }
         every { preferenceHelper.getShowNotesDialogSetting() } returns true
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
 
@@ -185,8 +229,15 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
 
     @Test
     fun `Done on the last step completes straight through when the notes setting is off`() = runTest {
-        startCounting(dispenseTxn(targetCount = 0, isComingFromHL7 = true))
-        setState { it.copy(steps = listOf(StepState.TARGET_VERIFICATION), currentStep = StepState.TARGET_VERIFICATION) }
+        startCounting(dispenseTxn(targetCount = 30, isComingFromHL7 = true))
+        setState {
+            it.copy(
+                steps = listOf(StepState.TARGET_VERIFICATION),
+                currentStep = StepState.TARGET_VERIFICATION,
+                targetCount = 30,
+                stepCounts = countedPills(30),
+            )
+        }
         every { preferenceHelper.getShowNotesDialogSetting() } returns false
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
 

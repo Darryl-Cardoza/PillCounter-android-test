@@ -41,6 +41,8 @@ data class DispenseCountUiState(
     // Expiry popup for a mid-count bottle; the Add / Replace dialog waits behind it.
     val expiryWarning: ExpiryWarning? = null,
     val showSkipStepDialog: Boolean = false,
+    // Partial Fill / IOU question for a count below the target.
+    val showShortFillDialog: Boolean = false,
 ) {
     val totalCount: Int
         get() = stepCounts.sumOf { stepCount -> stepCount.count }

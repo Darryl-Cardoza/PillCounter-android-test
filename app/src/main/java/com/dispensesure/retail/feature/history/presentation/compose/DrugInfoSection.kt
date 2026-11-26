@@ -61,6 +61,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.dispensesure.retail.R
 import com.dispensesure.retail.core.models.StepState
+import com.dispensesure.retail.core.models.labelRes
+import com.dispensesure.retail.core.models.shortFillReasonOf
 import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.region.formatExpiry
 import com.dispensesure.retail.core.region.regionStringResource
@@ -97,6 +99,8 @@ fun DrugInfoSection(
     requestedDrugName: String = "",
     requestedNdc: String = "",
     bottleList: List<DispenseBottle> = emptyList(),
+    shortFillReason: String? = null,
+    dispensedCount: Int? = null,
     onImagePreview: (String) -> Unit = {},
 ) {
     val configuration = LocalConfiguration.current
@@ -122,6 +126,8 @@ fun DrugInfoSection(
         requestedDrugName = requestedDrugName,
         requestedNdc = requestedNdc,
         bottleList = bottleList,
+        shortFillReason = shortFillReason,
+        dispensedCount = dispensedCount,
         onImagePreview = onImagePreview,
     )
 }
@@ -160,6 +166,8 @@ private fun DrugDetailLayout(
     requestedDrugName: String,
     requestedNdc: String,
     bottleList: List<DispenseBottle>,
+    shortFillReason: String?,
+    dispensedCount: Int?,
     onImagePreview: (String) -> Unit,
 ) {
     val dispensedPages = remember(bottleList, drugName, ndc, expiry, lotNo, serialNo, date, time) {
@@ -226,7 +234,7 @@ private fun DrugDetailLayout(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 TabletDrugInfoRightContent(
-                    barcodeImages, vialImage, drugType, transactionDetails, targetCount, onImagePreview, collapsible
+                    barcodeImages, vialImage, drugType, transactionDetails, targetCount, shortFillReason, dispensedCount, onImagePreview, collapsible
                 )
             }
         }
@@ -244,7 +252,7 @@ private fun DrugDetailLayout(
                 isSubstitute, requestedDrugName, requestedNdc, drugName, ndc, dispensedPages, note, collapsible
             )
             TabletDrugInfoRightContent(
-                barcodeImages, vialImage, drugType, transactionDetails, targetCount, onImagePreview, collapsible
+                barcodeImages, vialImage, drugType, transactionDetails, targetCount, shortFillReason, dispensedCount, onImagePreview, collapsible
             )
         }
     }
@@ -299,9 +307,14 @@ private fun TabletDrugInfoRightContent(
     drugType: String?,
     transactionDetails: List<DispenseCountInfo>,
     targetCount: Int?,
+    shortFillReason: String?,
+    dispensedCount: Int?,
     onImagePreview: (String) -> Unit,
     collapsible: Boolean = false,
 ) {
+    // Once a short-fill reason is saved the recount is measured against what was dispensed.
+    val shortFill = shortFillReasonOf(shortFillReason)
+    val recountTarget = if (shortFill != null) dispensedCount else targetCount
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -376,7 +389,7 @@ private fun TabletDrugInfoRightContent(
             LandscapeCountSection(
                 title = stringResource(R.string.pill_recount),
                 count = transactionDetails.sumForStep(StepState.TARGET_REVERIFICATION),
-                targetCount = targetCount,
+                targetCount = recountTarget,
                 batches = transactionDetails.forStep(StepState.TARGET_REVERIFICATION),
                 onBatchImageClick = onImagePreview,
                 collapsible = collapsible,
@@ -391,6 +404,22 @@ private fun TabletDrugInfoRightContent(
                 batches = transactionDetails.forStep(StepState.CONTAINER_PENDING),
                 onBatchImageClick = onImagePreview,
                 collapsible = collapsible,
+            )
+        }
+    }
+
+    if (shortFill != null && targetCount != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.history_requested_count, targetCount),
+                color = AppTheme.extendedColors.textColor,
+                fontSize = 14.sp,
+            )
+            Text(
+                text = stringResource(R.string.history_short_fill_reason, stringResource(shortFill.labelRes())),
+                color = AppTheme.extendedColors.textColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }

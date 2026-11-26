@@ -35,6 +35,8 @@ data class DispenseTxnDetail(
     val rxNo: String? = null,
     val dosageStartDate: String? = null,
     val dosageEndDate: String? = null,
+    val dispensedCount: Int? = null,
+    val shortFillReason: String? = null,
 )
 
 data class DispenseCountInfo(

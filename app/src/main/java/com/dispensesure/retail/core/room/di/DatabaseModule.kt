@@ -55,6 +55,7 @@ object DatabaseModule {
                 AppDatabaseMigrations.MIGRATION_11_12,
                 AppDatabaseMigrations.MIGRATION_12_13,
                 AppDatabaseMigrations.MIGRATION_13_14,
+                AppDatabaseMigrations.MIGRATION_14_15,
             )
             .addCallback(UpdatedAtTriggers.callback)
             // Stock-count normalization (v3 → v4) restructures local tables; existing local

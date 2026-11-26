@@ -302,6 +302,12 @@
     <string name="confirm_steps_completion">Confirmer la fin des étapes</string>
     <string name="the_counted_quantity_does_not_match_the_target_count">La quantité comptée ne correspond pas au comptage cible. Voulez-vous continuer ?</string>
     <string name="count_mismatch">Comptage non concordant</string>
+    <string name="zero_count_cannot_proceed">Impossible de terminer avec zéro comprimé compté</string>
+    <string name="short_fill_title">Motif du Compte Insuffisant</string>
+    <string name="short_fill_partial">Exécution Partielle</string>
+    <string name="short_fill_iou">IOU — Rupture de Stock</string>
+    <string name="history_requested_count">Demandé : %1$d</string>
+    <string name="history_short_fill_reason">Motif : %1$s</string>
 
     <!--    Bottle rescan during counting -->
     <string name="new_bottle_detected">Nouveau flacon détecté</string>
@@ -329,6 +335,7 @@
     <string name="sync_all">TOUT SYNCHRONISER</string>
     <string name="no_unsynced_transactions">Aucune transaction non synchronisée</string>
     <string name="pills_count_should_be_greater_than_target_count">Le nombre de pilules doit être supérieur au comptage cible</string>
+    <string name="pills_count_should_match_target_count">Le nombre de pilules doit correspondre au comptage cible</string>
     <string name="pill_count">COMPTAGE DE PILULES</string>
     <string name="initial_stock_bottle_count">COMPTAGE INITIAL DU CONTENANT</string>
     <string name="substitute_drug_details">DÉTAILS DU MÉDICAMENT DE SUBSTITUTION</string>
