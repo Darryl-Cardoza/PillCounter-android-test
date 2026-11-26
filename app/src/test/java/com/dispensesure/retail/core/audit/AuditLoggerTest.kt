@@ -228,7 +228,7 @@ class AuditLoggerTest {
     fun `logOutsideTour drops events while the tour runs`() {
         val auditLogger = createLogger()
         val tourEvent = DeviceIntegrityCheckFailed(listOf("TOUR"), emptyList(), "unknown")
-        FtueController.start(listOf(TourSection.DISPENSE), hl7Enabled = false, notesEnabled = false, bucketsEnabled = true)
+        FtueController.start(listOf(TourSection.DISPENSE), hl7Enabled = false, bucketsEnabled = true)
         try {
             auditLogger.logOutsideTour(tourEvent)
         } finally {

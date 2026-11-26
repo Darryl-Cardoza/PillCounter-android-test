@@ -190,16 +190,6 @@ class DispenseTxnDaoTest {
     }
 
     @Test
-    fun `updateNote sets and clears note`() = runTest {
-        val id = dispenseTxnDao.insertIgnore(baseTxn())
-        dispenseTxnDao.updateNote(id, "hello")
-        assertEquals("hello", dispenseTxnDao.getById(id)?.note)
-
-        dispenseTxnDao.updateNote(id, null)
-        assertNull(dispenseTxnDao.getById(id)?.note)
-    }
-
-    @Test
     fun `updateBottles persists json string`() = runTest {
         val id = dispenseTxnDao.insertIgnore(baseTxn())
         dispenseTxnDao.updateBottles(id, "[{\"a\":1}]")

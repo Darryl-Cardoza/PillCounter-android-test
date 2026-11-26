@@ -66,11 +66,10 @@ class DispenseCountViewModelCaptureTest : DispenseCountViewModelTestBase() {
         mockkStatic(Bitmap::class)
         every { Bitmap.createBitmap(any<Int>(), any<Int>(), any<Bitmap.Config>()) } returns mockk(relaxed = true)
         selectTxn(42L)
-        every { preferenceHelper.getShowNotesDialogSetting() } returns false
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
         // captureVialForTour is a no-op without an active tour, and refuses a non-demo txn.
         coEvery { dispenseCountRepository.isDemoTxn(42L) } returns true
-        FtueController.start(listOf(TourSection.DISPENSE), hl7Enabled = false, notesEnabled = false, bucketsEnabled = true)
+        FtueController.start(listOf(TourSection.DISPENSE), hl7Enabled = false, bucketsEnabled = true)
 
         try {
             // Throws TimeoutCancellationException (virtual 8s) if the flow never leaves VIAL.
@@ -85,10 +84,9 @@ class DispenseCountViewModelCaptureTest : DispenseCountViewModelTestBase() {
         mockkStatic(Bitmap::class)
         every { Bitmap.createBitmap(any<Int>(), any<Int>(), any<Bitmap.Config>()) } returns mockk(relaxed = true)
         selectTxn(42L)
-        every { preferenceHelper.getShowNotesDialogSetting() } returns false
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
         coEvery { dispenseCountRepository.isDemoTxn(42L) } returns true
-        FtueController.start(listOf(TourSection.DISPENSE), hl7Enabled = false, notesEnabled = false, bucketsEnabled = true)
+        FtueController.start(listOf(TourSection.DISPENSE), hl7Enabled = false, bucketsEnabled = true)
 
         try {
             viewModel.captureVialForTour()
@@ -267,27 +265,6 @@ class DispenseCountViewModelCaptureTest : DispenseCountViewModelTestBase() {
     }
 
     @Test
-    fun `Done keeps working after the notes dialog is dismissed`() = runTest {
-        selectTxn(42L)
-        every { preferenceHelper.getShowNotesDialogSetting() } returns true
-        coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
-
-        captureStill()
-        viewModel.onAction(DispenseCountAction.VialSaveTapped)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.showNotesDialog)
-
-        // Back button / outside tap closes the notes dialog and leaves the user on
-        // VIAL with the still — Done must re-arm the flow instead of going dead.
-        viewModel.onAction(DispenseCountAction.NoteDismissed)
-        viewModel.onAction(DispenseCountAction.VialSaveTapped)
-        advanceUntilIdle()
-
-        assertTrue(viewModel.uiState.value.showNotesDialog)
-        coVerify(exactly = 1) { dispenseCountRepository.saveVialPhoto(any(), any(), any()) }
-    }
-
-    @Test
     fun `a fresh still re-arms Done without a redo`() = runTest {
         captureStill()
         viewModel.onAction(DispenseCountAction.VialSaveTapped)
@@ -385,7 +362,6 @@ class DispenseCountViewModelCaptureTest : DispenseCountViewModelTestBase() {
     @Test
     fun `a second vial Done does not complete the dispense twice`() = runTest {
         onVialOf(listOf(StepState.TARGET_VERIFICATION, StepState.VIAL))
-        every { preferenceHelper.getShowNotesDialogSetting() } returns false
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
         coEvery { dispenseCountRepository.complete(any()) } returns CountStatus.COMPLETED
 
@@ -400,7 +376,6 @@ class DispenseCountViewModelCaptureTest : DispenseCountViewModelTestBase() {
     @Test
     fun `Skip clears the dialog and runs the done path`() = runTest {
         onVialOf(listOf(StepState.VIAL, StepState.CONTAINER_PENDING))
-        every { preferenceHelper.getShowNotesDialogSetting() } returns true
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
         // Raise the skip dialog so a "clears it" assertion is not passing on the default.
         setState { it.copy(showSkipStepDialog = true) }
@@ -410,6 +385,6 @@ class DispenseCountViewModelCaptureTest : DispenseCountViewModelTestBase() {
 
         assertFalse(viewModel.uiState.value.showSkipStepDialog)
         assertEquals(StepState.VIAL, viewModel.uiState.value.currentStep)
-        assertTrue(viewModel.uiState.value.showNotesDialog)
+        coVerify(exactly = 1) { dispenseCountRepository.complete(any()) }
     }
 }

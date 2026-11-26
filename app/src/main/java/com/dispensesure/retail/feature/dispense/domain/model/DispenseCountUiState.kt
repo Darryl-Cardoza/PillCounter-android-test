@@ -36,7 +36,6 @@ data class DispenseCountUiState(
     val showFlash: Boolean = false,
     val isCapturing: Boolean = false,
     val showTargetCountDialog: Boolean = false,
-    val showNotesDialog: Boolean = false,
     // Back-count reason popup: non-null while it is open, with the gap it must account for.
     val reasonSelection: ReasonCaseSelection? = null,
     val reasonDiscrepancy: BackCountDiscrepancy = BackCountDiscrepancy.None,

@@ -29,7 +29,6 @@ import com.dispensesure.retail.core.models.inventoryOptions
 import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.region.wording
 import com.dispensesure.retail.core.scanning.analyzer.FrameBarcodeAnalyzer
-import com.dispensesure.retail.core.scanning.presentation.compose.AddNoteDialog
 import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.tourguide.INV_REASON_STEP_ID
 import com.dispensesure.retail.core.tourguide.TourActionTimeoutMs
@@ -109,9 +108,7 @@ fun StockCountHost(
     val editDetails by stockCountViewModel.editDetails.collectAsState()
     val expiryWarning by stockCountViewModel.expiryWarning.collectAsState()
 
-    var showNoteDialog by remember { mutableStateOf(false) }
     var showEndCountConfirmDialog by remember { mutableStateOf(false) }
-    var pendingNote by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val loggedInRegion = LocalRegion.current
@@ -204,7 +201,7 @@ fun StockCountHost(
     // Named so the tour's dummy-Next handler below can invoke the exact same real
     // action a tap would, instead of duplicating it.
     val onEdit = { stockCountViewModel.openEditDetails() }
-    val onEndCount = { showNoteDialog = true }
+    val onEndCount = { showEndCountConfirmDialog = true }
 
     val scope = StockCountScope(
         state = panelState,
@@ -261,9 +258,9 @@ fun StockCountHost(
     val demoDrugName = stringResource(R.string.tour_demo_drug_name)
     Box(modifier = Modifier.fillMaxSize()) {
         scope.content()
-        // s_note and s_reason are drawn by their dialog's own window (TourDialogHost).
+        // s_reason is drawn by their dialog's own window (TourDialogHost).
         val tourStepId = FtueController.state.currentStep?.id
-        if (tourStepId != "s_note" && tourStepId != INV_REASON_STEP_ID) TourGuideOverlay(
+        if (tourStepId != INV_REASON_STEP_ID) TourGuideOverlay(
             state = FtueController.state,
             modifier = Modifier.fillMaxSize(),
             onNext = {
@@ -282,7 +279,7 @@ fun StockCountHost(
                     "s_edit" -> onEdit()
                     // No real edits to save — dismissing without saving is the same as Cancel.
                     "s_edit_actions" -> stockCountViewModel.dismissEditDetails()
-                    "s_end_count" -> onEndCount()
+                    "s_end_count" -> stockCountViewModel.confirmEndCount()
                 }
             },
         )
@@ -318,27 +315,6 @@ fun StockCountHost(
         }
     }
 
-    if (showNoteDialog) {
-        AddNoteDialog(
-            onDismiss = { showNoteDialog = false },
-            onSkip = {
-                showNoteDialog = false
-                pendingNote = null
-                if (FtueController.state.isActive) {
-                    // Tour: skip the confirm dialog and finish the demo count directly.
-                    stockCountViewModel.confirmEndCount(null)
-                } else {
-                    showEndCountConfirmDialog = true
-                }
-            },
-            onSave = { note ->
-                showNoteDialog = false
-                pendingNote = note
-                showEndCountConfirmDialog = true
-            },
-        )
-    }
-
     if (showEndCountConfirmDialog) {
         CommonDialog(
             message = stringResource(R.string.are_you_sure_you_want_to_end_this_count),
@@ -346,13 +322,11 @@ fun StockCountHost(
             confirmText = stringResource(R.string.yes),
             cancelText = stringResource(R.string.no),
             onConfirm = {
-                stockCountViewModel.confirmEndCount(pendingNote)
+                stockCountViewModel.confirmEndCount()
                 showEndCountConfirmDialog = false
-                pendingNote = null
             },
             onCancel = {
                 showEndCountConfirmDialog = false
-                pendingNote = null
             },
         )
     }

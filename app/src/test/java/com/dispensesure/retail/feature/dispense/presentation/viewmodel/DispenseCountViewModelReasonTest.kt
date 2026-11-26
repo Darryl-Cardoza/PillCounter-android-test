@@ -77,7 +77,6 @@ class DispenseCountViewModelReasonTest : DispenseCountViewModelTestBase() {
     @Test
     fun `done on an equal back count finishes without a popup`() = runTest {
         onBackCount(target = 5, countedPills = 5)
-        every { preferenceHelper.getShowNotesDialogSetting() } returns false
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 5
 
         viewModel.onAction(DispenseCountAction.DoneTapped)
@@ -117,7 +116,6 @@ class DispenseCountViewModelReasonTest : DispenseCountViewModelTestBase() {
     @Test
     fun `confirm with Missing only saves without a photo and finishes`() = runTest {
         onBackCount(target = 5, countedPills = 3)
-        every { preferenceHelper.getShowNotesDialogSetting() } returns false
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 3
         viewModel.onAction(DispenseCountAction.DoneTapped)
         tick("BCS_MISSING", 2)
@@ -150,7 +148,6 @@ class DispenseCountViewModelReasonTest : DispenseCountViewModelTestBase() {
     @Test
     fun `photo done saves once even when tapped twice`() = runTest {
         onBackCount(target = 5, countedPills = 3)
-        every { preferenceHelper.getShowNotesDialogSetting() } returns false
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 3
         viewModel.onAction(DispenseCountAction.DoneTapped)
         tick("BCS_BROKEN", 2)

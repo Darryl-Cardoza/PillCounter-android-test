@@ -115,18 +115,8 @@ class MainActivityViewModel @Inject constructor(
         val hl7Version: String,
     )
 
-    // Holds the current state of "Ask to Add Notes"
-    private val _isAskToAddNotes = MutableStateFlow(preferenceHelper.getShowNotesDialogSetting())
-    val isAskToAddNotes: StateFlow<Boolean> = _isAskToAddNotes
-
     private val _selectedHistoryOption = MutableStateFlow(preferenceHelper.getHistoryRetention())
     val selectedHistoryOption: StateFlow<Int> = _selectedHistoryOption
-
-    // Called when user toggles the switch
-    fun toggleAskToAddNotes(newValue: Boolean) {
-        _isAskToAddNotes.value = newValue
-        preferenceHelper.saveShowNotesDialogSetting(newValue)
-    }
 
     /** HL7 toggle from the portal (cached in prefs). */
     fun isHl7Enabled(): Boolean = preferenceHelper.isHl7Enabled()

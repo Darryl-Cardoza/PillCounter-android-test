@@ -196,16 +196,6 @@ class StockBatchDaoTest {
     }
 
     @Test
-    fun `updateNote sets and clears note`() = runTest {
-        stockBatchDao.insert(StockBatchEntity(batchId = 1L, note = "old"))
-        stockBatchDao.updateNote(1L, "new")
-        assertEquals("new", stockBatchDao.getById(1L)?.note)
-
-        stockBatchDao.updateNote(1L, null)
-        assertNull(stockBatchDao.getById(1L)?.note)
-    }
-
-    @Test
     fun `deleteAll removes every row from the table`() = runTest {
         stockBatchDao.insert(StockBatchEntity(batchId = 1L))
         stockBatchDao.insert(StockBatchEntity(batchId = 2L))
@@ -484,18 +474,16 @@ class StockBatchDaoTest {
     }
 
     @Test
-    fun `softDelete and updateNote bump updatedAt, markAsCompleted sets it to endDateTime`() = runTest {
+    fun `softDelete bumps updatedAt, markAsCompleted sets it to endDateTime`() = runTest {
         stockBatchDao.insert(StockBatchEntity(batchId = 1L, startDateTime = 1L))
         stockBatchDao.insert(StockBatchEntity(batchId = 2L, startDateTime = 1L))
         stockBatchDao.insert(StockBatchEntity(batchId = 3L, startDateTime = 1L))
 
         stockBatchDao.softDelete(1L, now = 999L)
         stockBatchDao.markAsCompleted(2L, endDateTime = 500L)
-        stockBatchDao.updateNote(3L, "n", now = 997L)
 
         assertEquals(999L, stockBatchDao.getById(1L)?.updatedAt)
         assertEquals(500L, stockBatchDao.getById(2L)?.updatedAt)
-        assertEquals(997L, stockBatchDao.getById(3L)?.updatedAt)
     }
 
     @Test

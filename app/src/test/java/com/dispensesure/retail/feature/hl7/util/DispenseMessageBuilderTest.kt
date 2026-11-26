@@ -155,7 +155,39 @@ class DispenseMessageBuilderTest {
         // common note text
         assertTrue(raw.contains("Transaction Id: 555"))
         assertTrue(raw.contains("Total Count: 10"))
-        assertTrue(raw.contains("Note: some note"))
+        assertFalse(raw.contains("Note:"))
+        assertFalse(raw.contains("some note"))
+    }
+
+    private fun build(txn: DispenseTxnEntity): String =
+        DispenseMessageBuilder.buildDispenseMessage(
+            txn = txn,
+            txnDetails = listOf(detail(pillCount = 10, step = "partial", imagePath = "/a/img1.png")),
+            drugCode = "NDC1",
+            scannedDrugCode = "NDC1",
+            drugName = "Drug",
+            pharmacistName = null,
+            location = null,
+        )
+
+    @Test
+    fun `NTE comment has transaction id status and total count only`() {
+        val raw = build(txn(txnId = 42L, rxNo = "RX-N1", note = null))
+        val nte = raw.lineSequence().first { it.startsWith("NTE|") }
+        assertTrue(nte, nte.contains("Transaction Id: 42 \\F\\ Status: Completed \\F\\ Total Count: 0|INFO"))
+        assertFalse(nte.contains("Note:"))
+    }
+
+    @Test
+    fun `NTE comment has no mismatch text when counted differs from target`() {
+        val raw = build(txn(txnId = 43L, rxNo = "RX-N2", note = null, targetCount = 30))
+        assertFalse(raw.contains("Count Mismatch"))
+    }
+
+    @Test
+    fun `NTE comment ignores a legacy note on the txn`() {
+        val raw = build(txn(txnId = 44L, rxNo = "RX-N3", note = "legacy words"))
+        assertFalse(raw.contains("legacy words"))
     }
 
     @Test
@@ -530,6 +562,20 @@ class DispenseMessageBuilderTest {
         // NATIVE format: MSH + ZDS only — no PID, ORC or RXD
         assertFalse("RXD must NOT be present in NATIVE", raw.lineSequence().any { it.startsWith("RXD|") })
         assertFalse("PID must NOT be present in NATIVE", raw.lineSequence().any { it.startsWith("PID|") })
+    }
+
+    @Test
+    fun `native ZDS note field is empty even when the txn has a note`() {
+        val raw = DispenseMessageBuilder.buildDispenseMessage(
+            txn = txn(txnId = 208L, rxNo = "RX-NATIVE-N", note = "secret native note"),
+            txnDetails = listOf(detail(countId = 1L, pillCount = 15, step = "partial", imagePath = "/a/img1.png")),
+            drugCode = "NDC1",
+            scannedDrugCode = "NDC1",
+            drugName = "Metformin",
+            pharmacistName = null,
+            config = nativeConfig(),
+        )
+        assertFalse(raw.contains("secret native note"))
     }
 
     @Test

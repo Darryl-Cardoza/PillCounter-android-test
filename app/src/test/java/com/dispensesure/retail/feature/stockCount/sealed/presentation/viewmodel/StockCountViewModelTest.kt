@@ -1565,7 +1565,7 @@ class StockCountViewModelTest {
     }
 
     @Test
-    fun `confirmEndCount committed ndc marks completed updates note and resends when connected`() = runTest(testDispatcher) {
+    fun `confirm end count completes the batch and logs BatchCompleted with note length 0`() = runTest(testDispatcher) {
         every { stockBottleInfoDao.observeByBatchId(7L) } returns flowOf(
             listOf(StockBottleInfoDto(1, 10L, "Aspirin", "NDC-A", "L", "E", 1, 0, 5))
         )
@@ -1575,20 +1575,18 @@ class StockCountViewModelTest {
         val job = launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        vm.confirmEndCount("a note")
+        vm.confirmEndCount()
         advanceUntilIdle()
 
         coVerify { stockBatchDao.markAsCompleted(7L, any()) }
-        coVerify { stockBatchDao.updateNote(7L, "a note", any()) }
         coVerify { stockHl7Repository.sendPendingBatches(firstSendBatchId = 7L) }
         assertTrue(vm.batchEnded.value)
-        // Note text never reaches the audit log, only whether there was one and its length.
-        verify { auditLogger.logOutsideTour(BatchCompleted(batchId = 7L, ndcCount = 1, totalPills = vm.uiState.value.totalPills, noteLength = 6)) }
+        verify { auditLogger.logOutsideTour(BatchCompleted(batchId = 7L, ndcCount = 1, totalPills = vm.uiState.value.totalPills, noteLength = 0)) }
         job.cancel()
     }
 
     @Test
-    fun `confirmEndCount blank note skips updateNote and disconnected skips resend`() = runTest(testDispatcher) {
+    fun `confirmEndCount disconnected skips resend`() = runTest(testDispatcher) {
         every { stockBottleInfoDao.observeByBatchId(7L) } returns flowOf(
             listOf(StockBottleInfoDto(1, 10L, "Aspirin", "NDC-A", "L", "E", 1, 0, 5))
         )
@@ -1598,11 +1596,10 @@ class StockCountViewModelTest {
         val job = launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        vm.confirmEndCount("   ")
+        vm.confirmEndCount()
         advanceUntilIdle()
 
         coVerify { stockBatchDao.markAsCompleted(7L, any()) }
-        coVerify(exactly = 0) { stockBatchDao.updateNote(any(), any(), any()) }
         coVerify(exactly = 0) { stockHl7Repository.sendPendingBatches(any()) }
         job.cancel()
     }

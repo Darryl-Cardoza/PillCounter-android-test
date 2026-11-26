@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 
 const val PMS_STEP_ID = "pms"
-const val NOTE_STEP_ID = "d_note"
 const val REASON_STEP_ID = "d_reason"
 const val BUCKET_STEP_ID = "s_bucket"
 const val INV_REASON_STEP_ID = "s_reason"
@@ -43,9 +42,9 @@ object FtueController {
 
     private var continuing = false
 
-    fun start(sections: List<TourSection>, hl7Enabled: Boolean, notesEnabled: Boolean, bucketsEnabled: Boolean) {
+    fun start(sections: List<TourSection>, hl7Enabled: Boolean, bucketsEnabled: Boolean) {
         if (!state.isActive) continuing = false
-        state.start(sections, hl7Enabled, notesEnabled, bucketsEnabled)
+        state.start(sections, hl7Enabled, bucketsEnabled)
     }
 
     /** Drops queued events, e.g. a stale [TourEvent.Ended] that no collector will see until the next login. */
@@ -97,7 +96,6 @@ private val DISPENSE_STEPS = listOf(
     TourStep("d_scan_container", R.string.tour_title_scan_container, R.string.tour_desc_scan_container, TourSection.DISPENSE, setOf("camera_preview"), TooltipEdge.BOTTOM),
     TourStep("d_count", R.string.tour_title_count_add_circle, R.string.tour_desc_count_add_circle, TourSection.DISPENSE, setOf("count_add_circle")),
     TourStep(REASON_STEP_ID, R.string.tour_title_reason, R.string.tour_desc_reason, TourSection.DISPENSE, setOf("reason_dialog_actions")),
-    TourStep(NOTE_STEP_ID, R.string.tour_title_add_note_actions, R.string.tour_desc_add_note_actions, TourSection.DISPENSE, setOf("add_note_actions")),
 )
 
 private val STOCK_COUNT_STEPS = listOf(
@@ -110,5 +108,4 @@ private val STOCK_COUNT_STEPS = listOf(
     TourStep("s_scan_pills", R.string.tour_title_inv_scan_pills, R.string.tour_desc_inv_scan_pills, TourSection.STOCK_COUNT, setOf("inv_scan_pills", "inv_scan_pills_counter"), separateBlocks = true),
     TourStep(INV_REASON_STEP_ID, R.string.tour_title_inv_reason, R.string.tour_desc_inv_reason, TourSection.STOCK_COUNT, setOf("reason_dialog_actions")),
     TourStep("s_end_count", R.string.tour_title_inv_end_count, R.string.tour_desc_inv_end_count, TourSection.STOCK_COUNT, setOf("inv_end_count")),
-    TourStep("s_note", R.string.tour_title_add_note_actions, R.string.tour_desc_add_note_actions, TourSection.STOCK_COUNT, setOf("add_note_actions")),
 )

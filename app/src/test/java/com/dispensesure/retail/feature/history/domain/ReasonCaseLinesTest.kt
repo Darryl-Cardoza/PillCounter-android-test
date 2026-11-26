@@ -4,6 +4,7 @@ import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ReasonCaseLinesTest {
@@ -43,5 +44,20 @@ class ReasonCaseLinesTest {
         assertEquals(R.string.reason_inv_missing, reasonLabelRes("INV_MISSING"))
         assertEquals(R.string.reason_inv_broken, reasonLabelRes("INV_BROKEN"))
         assertEquals(R.string.reason_inv_contaminated, reasonLabelRes("INV_CONTAMINATED"))
+    }
+
+    @Test
+    fun `legacy note is trimmed`() {
+        assertEquals("old note", legacyNoteOrNull("  old note \n"))
+    }
+
+    @Test
+    fun `blank note gives null`() {
+        assertNull(legacyNoteOrNull("   "))
+    }
+
+    @Test
+    fun `null note gives null`() {
+        assertNull(legacyNoteOrNull(null))
     }
 }

@@ -86,8 +86,6 @@
     <string name="tour_desc_scan_container">Point the camera at the container\'s QR code or NDC barcode.</string>
     <string name="tour_title_count_add_circle">Add a count</string>
     <string name="tour_desc_count_add_circle">Tap to add the detected pills to the running count. Long-press to move it.</string>
-    <string name="tour_title_add_note_actions">Skip or save</string>
-    <string name="tour_desc_add_note_actions">Skip if there\'s nothing to note, or save a note to the record. In this tour it is skipped for you.</string>
 
     <!-- Stock count (inventory) tour guide -->
     <string name="tour_title_dispense_tap">Start a dispense</string>
@@ -107,7 +105,7 @@
     <string name="tour_title_inv_scan_pills">Count loose pills (optional)</string>
     <string name="tour_desc_inv_scan_pills">Optional: scan more bottles and tap ADD to count them, tap here for an already-opened bottle\'s loose pills, or just tap End Count.</string>
     <string name="tour_title_inv_end_count">Finish the count</string>
-    <string name="tour_desc_inv_end_count">Tap End Count once every NDC in this batch has been counted. Next opens the note screen.</string>
+    <string name="tour_desc_inv_end_count">Tap End Count once every NDC in this batch has been counted. Next ends the demo count.</string>
 
     <string name="kpi_high_priority">High Priority</string>
     <string name="kpi_cont_drugs">Controlled</string>
@@ -124,7 +122,6 @@
     <string name="setting_group_face_detection">FACE DETECTION</string>
     <string name="setting_group_voice_haptic">VOICE AND HAPTIC FEEDBACK</string>
     <string name="setting_group_hazardous">HAZARDOUS PILL COUNTING</string>
-    <string name="setting_ask_to_add_notes">Always ask to add Notes</string>
     <string name="setting_face_recognition_users">Face Recognition Users</string>
     <string name="setting_audit_log_debug" translatable="false">Audit log (debug)</string>
     <string name="audit_log_title" translatable="false">Audit log</string>
@@ -384,8 +381,6 @@
     <string name="maintenance_text">The counter is at the pharmacist\'s desk for a quick check-up. Back soon\nwith accurate counts!</string>
     <string name="update_version_text">Your current version has expired - time to get a fresh prescription. Update now for \nthe right dose of features!</string>
 
-    <string name="add_note">Add Note</string>
-    <string name="add_note_error">Please enter a note or tap Skip</string>
     <string name="type_here">Type here...</string>
     <string name="save_history_confirmation">Are you sure you want to keep history for</string>>
     <string name="save_history_note">Note: Data older than this period will be permanently deleted.</string>
@@ -726,7 +721,7 @@
     <string name="tour_desc_scan_container_ca">Point the camera at the container\'s QR code or DIN barcode.</string>
     <string name="tour_desc_inv_camera_preview_ca">Point the camera at a bottle\'s DIN barcode to start counting it.</string>
     <string name="tour_desc_inv_edit_actions_ca">Cancel to discard changes, or save to update this DIN\'s counts.</string>
-    <string name="tour_desc_inv_end_count_ca">Tap End Count once every DIN in this batch has been counted. Next opens the note screen.</string>
+    <string name="tour_desc_inv_end_count_ca">Tap End Count once every DIN in this batch has been counted. Next ends the demo count.</string>
     <string name="ndc_value_ca">DIN %1$s</string>
     <string name="ndc_ca">DIN</string>
     <string name="ndc_gtin14_ca">DIN/GTIN14</string>

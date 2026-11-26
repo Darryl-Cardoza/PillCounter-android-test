@@ -36,7 +36,6 @@ private const val KEY_THEME_COLORS = "theme_colors"
 
 // Miscellaneous
 private const val KEY_DO_NOT_ASK_AGAIN = "do_not_ask_again"
-private const val KEY_SHOW_NOTES_DIALOG = "key_show_notes_dialog"
 private const val KEY_HISTORY_RETENTION = "history_retention"
 
 // HL7
@@ -271,19 +270,6 @@ class PreferenceHelper @Inject constructor(
     fun isPhiEnabled(): Boolean = prefs.getBoolean(KEY_IS_PHI_ENABLED, false)
 
     fun getContext(): Context = context
-
-    // ─────────────────────────── UI DIALOG FLAGS ───────────────────────────
-
-    fun saveShowNotesDialogSetting(show: Boolean) {
-        prefs.putBoolean(KEY_SHOW_NOTES_DIALOG, show)
-        logger.i("Saved showNotesDialog flag: $show")
-    }
-
-    fun getShowNotesDialogSetting(): Boolean {
-        val value = prefs.getBoolean(KEY_SHOW_NOTES_DIALOG, true)
-        logger.d("Retrieved showNotesDialog flag: $value")
-        return value
-    }
 
     // ─────────────────────────── HISTORY RETENTION ───────────────────────────
 

@@ -2,9 +2,9 @@ package com.dispensesure.retail.feature.dispense.presentation.viewmodel
 
 import com.dispensesure.retail.R
 import com.dispensesure.retail.core.audit.model.CountDeleted
-import com.dispensesure.retail.core.audit.model.NoteAdded
-import com.dispensesure.retail.core.audit.model.NoteSkipped
 import com.dispensesure.retail.core.models.StepState
+import com.dispensesure.retail.core.room.models.dtos.DispenseTxnDetail
+import com.dispensesure.retail.core.scanning.domain.model.TxnDetail
 import com.dispensesure.retail.core.room.models.enums.CountStatus
 import com.dispensesure.retail.core.scanning.domain.model.DetectedPill
 import com.dispensesure.retail.core.scanning.engine.feedGloveFrameForTest
@@ -22,6 +22,7 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -34,7 +35,7 @@ import org.junit.Test
 
 /**
  * Unit tests for [DispenseCountViewModel] actions: camera and engine plumbing, View All
- * delete, notes, completion and leaving for the queue.
+ * delete, completion and leaving for the queue.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
@@ -207,68 +208,6 @@ class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
         verify { auditLogger.logOutsideTour(match { it is CountDeleted && it.txnId == 9L && it.countId == 5L }) }
     }
 
-    @Test
-    fun `a saved note is logged by length only`() = runTest {
-        selectTxn(42L)
-
-        viewModel.onAction(DispenseCountAction.NoteSaved(note = "test note"))
-        advanceUntilIdle()
-
-        verify { auditLogger.logOutsideTour(NoteAdded(txnId = 42L, noteLength = 9)) }
-    }
-
-    @Test
-    fun `a skipped note is logged as NOTE_SKIPPED, not NOTE_ADDED`() = runTest {
-        selectTxn(42L)
-
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
-
-        verify { auditLogger.logOutsideTour(NoteSkipped(txnId = 42L)) }
-        verify(exactly = 0) { auditLogger.logOutsideTour(match { it is NoteAdded }) }
-    }
-
-    // ─────────────────────────── notes ───────────────────────────
-
-    // SCAN_VM_033
-    @Test
-    fun `NoteSaved hides the notes dialog, saves the note and completes`() = runTest {
-        selectTxn(42L)
-        setState { it.copy(showNotesDialog = true) }
-
-        viewModel.onAction(DispenseCountAction.NoteSaved(note = "test note"))
-        advanceUntilIdle()
-
-        assertFalse(viewModel.uiState.value.showNotesDialog)
-        coVerify(exactly = 1) { dispenseCountRepository.saveNote(42L, "test note") }
-        coVerify(exactly = 1) { dispenseCountRepository.complete(42L) }
-    }
-
-    // SCAN_VM_034
-    @Test
-    fun `NoteSkipped hides the notes dialog and completes without a note`() = runTest {
-        setState { it.copy(showNotesDialog = true) }
-
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
-
-        assertFalse(viewModel.uiState.value.showNotesDialog)
-        coVerify(exactly = 0) { dispenseCountRepository.saveNote(any(), any()) }
-        coVerify(exactly = 1) { dispenseCountRepository.complete(any()) }
-    }
-
-    // SCAN_VM_008 (replaced)
-    @Test
-    fun `NoteDismissed hides the notes dialog without completing`() = runTest {
-        setState { it.copy(showNotesDialog = true) }
-
-        viewModel.onAction(DispenseCountAction.NoteDismissed)
-        advanceUntilIdle()
-
-        assertFalse(viewModel.uiState.value.showNotesDialog)
-        coVerify(exactly = 0) { dispenseCountRepository.complete(any()) }
-    }
-
     // ─────────────────────────── Done on the pour-out ───────────────────────────
 
     // SCAN_VM_036
@@ -295,8 +234,7 @@ class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
         setState { it.copy(capturedStill = mockk(relaxed = true)) }
         val effects = collectEffects()
 
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
+        finishWithDone()
 
         assertEquals(listOf<DispenseCountEffect>(DispenseCountEffect.Finished), effects)
         assertNull(viewModel.uiState.value.capturedStill)
@@ -307,8 +245,7 @@ class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
         coEvery { dispenseCountRepository.complete(any()) } returns null
         val effects = collectEffects()
 
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
+        finishWithDone()
 
         assertTrue(effects.isEmpty())
     }
@@ -321,10 +258,8 @@ class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
         )
         val effects = collectEffects()
 
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
+        finishWithDone()
+        finishWithDone()
 
         assertEquals(listOf<DispenseCountEffect>(DispenseCountEffect.Finished), effects)
     }
@@ -334,10 +269,8 @@ class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
         coEvery { dispenseCountRepository.complete(any()) } throws RuntimeException("db down") andThen CountStatus.COMPLETED
         val effects = collectEffects()
 
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
+        finishWithDone()
+        finishWithDone()
 
         assertEquals(
             listOf(
@@ -351,13 +284,34 @@ class DispenseCountViewModelActionTest : DispenseCountViewModelTestBase() {
     @Test
     fun `the next count completes after the last one did`() = runTest {
         coEvery { dispenseCountRepository.complete(any()) } returns CountStatus.COMPLETED
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
+        finishWithDone()
 
-        startCounting(dispenseTxn(txnId = 43L))
-        viewModel.onAction(DispenseCountAction.NoteSkipped)
-        advanceUntilIdle()
+        finishWithDone(dispenseTxn(txnId = 43L))
 
         coVerify { dispenseCountRepository.complete(43L) }
+    }
+
+    // Done on the only step: the way a dispense now completes.
+    private fun TestScope.finishWithDone(txn: DispenseTxnDetail = dispenseTxn(targetCount = 30)) {
+        startCounting(txn)
+        setState {
+            it.copy(
+                steps = listOf(StepState.TARGET_VERIFICATION),
+                currentStep = StepState.TARGET_VERIFICATION,
+                targetCount = 30,
+                stepCounts = listOf(
+                    TxnDetail(
+                        txnDetailId = 1L,
+                        count = 30,
+                        createdAt = 0L,
+                        image = null,
+                        type = StepState.TARGET_VERIFICATION,
+                    ),
+                ),
+            )
+        }
+        coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
+        viewModel.onAction(DispenseCountAction.DoneTapped)
+        advanceUntilIdle()
     }
 }

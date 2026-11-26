@@ -206,8 +206,7 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
     }
 
     @Test
-    fun `Done on the last step shows the notes dialog when the notes setting is on`() = runTest {
-        // HL7 txns used to skip the notes prompt; the setting is now the only gate.
+    fun `done on the last step completes without any note prompt`() = runTest {
         startCounting(dispenseTxn(targetCount = 30, isComingFromHL7 = true))
         setState {
             it.copy(
@@ -217,34 +216,11 @@ class DispenseCountViewModelTest : DispenseCountViewModelTestBase() {
                 stepCounts = countedPills(30),
             )
         }
-        every { preferenceHelper.getShowNotesDialogSetting() } returns true
         coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
 
         viewModel.onAction(DispenseCountAction.DoneTapped)
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.showNotesDialog)
-        coVerify(exactly = 0) { dispenseCountRepository.complete(any()) }
-    }
-
-    @Test
-    fun `Done on the last step completes straight through when the notes setting is off`() = runTest {
-        startCounting(dispenseTxn(targetCount = 30, isComingFromHL7 = true))
-        setState {
-            it.copy(
-                steps = listOf(StepState.TARGET_VERIFICATION),
-                currentStep = StepState.TARGET_VERIFICATION,
-                targetCount = 30,
-                stepCounts = countedPills(30),
-            )
-        }
-        every { preferenceHelper.getShowNotesDialogSetting() } returns false
-        coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
-
-        viewModel.onAction(DispenseCountAction.DoneTapped)
-        advanceUntilIdle()
-
-        assertFalse(viewModel.uiState.value.showNotesDialog)
         // No confirm dialog any more: Done completes the txn straight through.
         coVerify(exactly = 1) { dispenseCountRepository.complete(42L) }
     }

@@ -23,7 +23,6 @@ sealed interface DoneOutcome {
 /** What finishing a dispense leads to. */
 sealed interface FinishOutcome {
     data object NoCounts : FinishOutcome
-    data object AskNote : FinishOutcome
     data object Complete : FinishOutcome
 }
 
@@ -129,10 +128,9 @@ object DispenseWorkflow {
         else -> DoneOutcome.Next
     }
 
-    /** Finishing the dispense. The note is asked for only when the setting is on. */
-    fun finish(totalPillCount: Int, notesDialogOn: Boolean): FinishOutcome = when {
+    /** Finishing the dispense. */
+    fun finish(totalPillCount: Int): FinishOutcome = when {
         totalPillCount == 0 -> FinishOutcome.NoCounts
-        notesDialogOn -> FinishOutcome.AskNote
         else -> FinishOutcome.Complete
     }
 

@@ -17,7 +17,6 @@ import com.dispensesure.retail.core.models.labelRes
 import com.dispensesure.retail.core.models.shortfallOptions
 import com.dispensesure.retail.core.region.regionStringResource
 import com.dispensesure.retail.core.scanning.logic.TrayColor
-import com.dispensesure.retail.core.scanning.presentation.compose.AddNoteDialog
 import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.tourguide.TourDialogHost
 import com.dispensesure.retail.core.tourguide.tourTarget
@@ -48,14 +47,6 @@ fun DispenseCountDialogs(
             onOkay = { count ->
                 onCountAction(DispenseCountAction.TargetCountEntered(count))
             }
-        )
-    }
-
-    if (countState.showNotesDialog) {
-        AddNoteDialog(
-            onDismiss = { onCountAction(DispenseCountAction.NoteDismissed) },
-            onSkip = { onCountAction(DispenseCountAction.NoteSkipped) },
-            onSave = { note -> onCountAction(DispenseCountAction.NoteSaved(note)) },
         )
     }
 

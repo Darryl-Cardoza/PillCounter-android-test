@@ -201,7 +201,6 @@ fun MenuScreen(
                             FtueController.start(
                                 sections,
                                 hl7Enabled = loginViewModel.preferenceHelper.isHl7Enabled(),
-                                notesEnabled = loginViewModel.preferenceHelper.getShowNotesDialogSetting(),
                                 bucketsEnabled = loggedInRegion.showsBucket,
                             )
                             navController.navigate(Screen.Dashboard.route) {

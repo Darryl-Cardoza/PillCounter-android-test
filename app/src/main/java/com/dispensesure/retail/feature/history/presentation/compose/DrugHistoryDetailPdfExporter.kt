@@ -14,6 +14,7 @@ import com.dispensesure.retail.R
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.labelRes
 import com.dispensesure.retail.core.models.shortFillReasonOf
+import com.dispensesure.retail.feature.history.domain.legacyNoteOrNull
 import com.dispensesure.retail.feature.history.domain.reasonCaseLines
 import com.dispensesure.retail.feature.history.domain.reasonLabelRes
 import com.dispensesure.retail.core.room.models.dtos.DispenseCountInfo
@@ -223,14 +224,17 @@ class DrugHistoryDetailPdfExporter(private val context: Context) {
                 }
             }
 
-            ctx.y = drawNotesCard(ctx, txn.note ?: "")
             val reasonLines = reasonCaseLines(
                 txn.reasonCasesJson,
                 { code -> reasonLabelRes(code)?.let(context::getString) ?: code },
             ) { label, qty -> context.getString(R.string.reason_line_format, label, qty) }
             if (reasonLines.isNotEmpty()) {
-                ctx.y += 10f
                 ctx.y = drawReasonCard(ctx, reasonLines)
+            }
+            // Old records only: notes are no longer entered.
+            legacyNoteOrNull(txn.note)?.let { legacyNote ->
+                if (reasonLines.isNotEmpty()) ctx.y += 10f
+                ctx.y = drawNotesCard(ctx, legacyNote)
             }
 
             ctx.close()
@@ -486,9 +490,9 @@ class DrugHistoryDetailPdfExporter(private val context: Context) {
     // ── Notes card (wrapping text) ────────────────────────────────────────────
 
     private fun drawNotesCard(ctx: Ctx, note: String): Float =
-        drawTextCard(ctx, context.getString(R.string.notes), note.ifBlank { "—" })
+        drawTextCard(ctx, context.getString(R.string.notes), note)
 
-    // Back-count reasons, one per line, in the same card as the notes.
+    // Back-count reasons, one per line, in their own card.
     private fun drawReasonCard(ctx: Ctx, lines: List<String>): Float =
         drawTextCard(ctx, context.getString(R.string.history_reason_title), lines.joinToString("\n"))
 

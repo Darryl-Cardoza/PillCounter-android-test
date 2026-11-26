@@ -229,20 +229,6 @@ interface DispenseTxnDao {
     )
 
     /**
-     * Updates the note associated with a transaction.
-     *
-     * @param txnId The transaction ID.
-     * @param note The note text (nullable).
-     * @param now Optional timestamp; defaults to [System.currentTimeMillis].
-     */
-    @Query("UPDATE dispense_txn SET note = :note, updatedAt = :now WHERE txnId = :txnId")
-    suspend fun updateNote(
-        txnId: Long,
-        note: String?,
-        now: Long = System.currentTimeMillis()
-    )
-
-    /**
      * Persists the JSON-encoded per-bottle info list for a transaction.
      *
      * @param txnId The transaction ID.

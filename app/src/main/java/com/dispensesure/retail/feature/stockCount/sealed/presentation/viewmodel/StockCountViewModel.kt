@@ -1156,7 +1156,7 @@ class StockCountViewModel @Inject constructor(
         _showEndCountDialog.value = false
     }
 
-    fun confirmEndCount(note: String? = null) {
+    fun confirmEndCount() {
         FtueController.track(viewModelScope.launch {
             try {
                 val batchId = resolvedBatchId.value
@@ -1167,17 +1167,13 @@ class StockCountViewModel @Inject constructor(
                 val hasCommittedNdc = batchId != 0L && recentRows.value.isNotEmpty()
                 if (hasCommittedNdc) {
                     stockBatchDao.markAsCompleted(batchId)
-                    if (!note.isNullOrBlank()) {
-                        stockBatchDao.updateNote(batchId, note)
-                    }
                     val rows = recentRows.value
                     auditLogger.logOutsideTour(
                         BatchCompleted(
                             batchId = batchId,
                             ndcCount = rows.size,
                             totalPills = rows.sumOf { it.pills },
-                            // A blank note isn't saved, so it counts as no note.
-                            noteLength = note?.takeIf { it.isNotBlank() }?.length ?: 0
+                            noteLength = 0
                         )
                     )
                     // The count is over here and nowhere else, so this is the only point at which

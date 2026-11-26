@@ -1170,20 +1170,4 @@ object UserInterfaceUtils {
         return (baseSp.value * scale).sp
     }
 
-    @Composable
-    fun responsiveDpForAddNoteDialog(baseDp: Dp): Dp {
-        val config = LocalConfiguration.current
-        val shortestSide = minOf(config.screenWidthDp, config.screenHeightDp)
-        val isTablet = shortestSide >= 600
-        val sw = if (isTablet) config.screenWidthDp else shortestSide
-
-        val scale = when {
-            sw < 360 -> 0.9f
-            sw < 600 -> 1.3f
-            sw < 840 -> 1.8f
-            else -> 1.8f
-        }
-        return baseDp * scale
-    }
-
 }
