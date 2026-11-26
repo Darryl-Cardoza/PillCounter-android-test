@@ -10,6 +10,7 @@ const val PMS_STEP_ID = "pms"
 const val NOTE_STEP_ID = "d_note"
 const val REASON_STEP_ID = "d_reason"
 const val BUCKET_STEP_ID = "s_bucket"
+const val INV_REASON_STEP_ID = "s_reason"
 
 /** How long a demo action may wait on the app (a scan result, a saved photo) before the step fails. */
 const val TourActionTimeoutMs = 8_000L
@@ -107,6 +108,7 @@ private val STOCK_COUNT_STEPS = listOf(
     TourStep("s_edit", R.string.tour_title_inv_edit_button, R.string.tour_desc_inv_edit_button, TourSection.STOCK_COUNT, setOf("inv_edit_button")),
     TourStep("s_edit_actions", R.string.tour_title_inv_edit_actions, R.string.tour_desc_inv_edit_actions, TourSection.STOCK_COUNT, setOf("inv_edit_actions")),
     TourStep("s_scan_pills", R.string.tour_title_inv_scan_pills, R.string.tour_desc_inv_scan_pills, TourSection.STOCK_COUNT, setOf("inv_scan_pills", "inv_scan_pills_counter"), separateBlocks = true),
+    TourStep(INV_REASON_STEP_ID, R.string.tour_title_inv_reason, R.string.tour_desc_inv_reason, TourSection.STOCK_COUNT, setOf("reason_dialog_actions")),
     TourStep("s_end_count", R.string.tour_title_inv_end_count, R.string.tour_desc_inv_end_count, TourSection.STOCK_COUNT, setOf("inv_end_count")),
     TourStep("s_note", R.string.tour_title_add_note_actions, R.string.tour_desc_add_note_actions, TourSection.STOCK_COUNT, setOf("add_note_actions")),
 )

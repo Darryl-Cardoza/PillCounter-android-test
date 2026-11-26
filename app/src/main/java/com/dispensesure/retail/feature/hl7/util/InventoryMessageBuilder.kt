@@ -1,5 +1,7 @@
 package com.dispensesure.retail.feature.hl7.util
 
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.room.models.StockBatchEntity
 import com.dispensesure.retail.core.room.models.dtos.StockBottleInfoDto
 import org.rite.hl7.HL7
@@ -39,6 +41,8 @@ object InventoryMessageBuilder {
         counts: List<ZdrInventoryCount> = emptyList(),
         /** ZDS-30 controlled-count photos, "/images/<path>^controlled_count^<ndc>" per row. */
         imageList: List<String> = emptyList(),
+        /** ZDS reason-case rows for open-bottle conditions, see [ReasonCaseWireFormat.inventory]. */
+        reasonCases: List<String> = emptyList(),
         /** Who performed the count — the PMS shows this against the submitted inventory. */
         operatorFamilyName: String? = null,
         operatorGivenName: String? = null,
@@ -97,6 +101,7 @@ object InventoryMessageBuilder {
                 z.unitOfMeasure = "TAB"
                 z.inventoryCounts = inventoryCountStrings
                 if (imageList.isNotEmpty()) z.imageList = imageList
+                if (reasonCases.isNotEmpty()) z.reasonCases = reasonCases
             }
         }
 
@@ -178,7 +183,9 @@ object InventoryMessageBuilder {
             var sealed: Int = 0,
             var openedBottles: Int = 0,
             var sealedBottles: Int = 0,
-            val imagePaths: MutableList<String> = mutableListOf()
+            val imagePaths: MutableList<String> = mutableListOf(),
+            // Each condition with the evidence photo of the line it was found on.
+            val reasonCases: MutableList<Pair<ReasonCaseEntry, String?>> = mutableListOf()
         )
 
         val grouped = linkedMapOf<Key, Qty>()
@@ -198,6 +205,8 @@ object InventoryMessageBuilder {
             e.sealedBottles += bottle.bottleQty ?: 0
             if ((bottle.looseQty ?: 0) > 0) e.openedBottles++
             bottle.imagePaths?.let { e.imagePaths.addAll(it) }
+            val evidencePath = ReasonCaseCodec.decodeEvidencePath(bottle.reasonCasesJson)
+            ReasonCaseCodec.decode(bottle.reasonCasesJson).forEach { e.reasonCases += it to evidencePath }
         }
 
         // Zero-qty rows are still sent: omitting a counted-zero row would make it
@@ -287,6 +296,28 @@ object InventoryMessageBuilder {
                         obx.resultStatus = "F"
                     }
                     value.imagePaths.forEach { path ->
+                        obx { obx ->
+                            obx.setId = nextObxSetId()
+                            obx.valueType = "RP"
+                            obx.observationId = nextImgObservationId()
+                            obx.subId = invSetId
+                            obx.observationValue = "images/${File(path).name}"
+                            obx.resultStatus = "F"
+                        }
+                    }
+                    // Open-bottle conditions: one row per case, then one photo row per unique file.
+                    value.reasonCases.forEach { (case, _) ->
+                        obx { obx ->
+                            obx.setId = nextObxSetId()
+                            obx.valueType = "CE"
+                            obx.observationId = "REASON_CODE"
+                            obx.subId = invSetId
+                            obx.observationValue = case.code
+                            obx.observationValue2 = case.quantity.toString()
+                            obx.resultStatus = "F"
+                        }
+                    }
+                    value.reasonCases.mapNotNull { it.second }.distinct().forEach { path ->
                         obx { obx ->
                             obx.setId = nextObxSetId()
                             obx.valueType = "RP"

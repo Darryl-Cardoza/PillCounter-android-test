@@ -2,6 +2,7 @@ package com.dispensesure.retail.feature.history.domain
 
 import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.ReasonCaseEntry
+import com.dispensesure.retail.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -28,5 +29,12 @@ class ReasonCaseLinesTest {
     fun `null and bad json give none`() {
         assertEquals(emptyList<String>(), reasonCaseLines(null, { it }, formatLine))
         assertEquals(emptyList<String>(), reasonCaseLines("garbage", { it }, formatLine))
+    }
+
+    @Test
+    fun `INV codes map to labels`() {
+        assertEquals(R.string.reason_inv_missing, reasonLabelRes("INV_MISSING"))
+        assertEquals(R.string.reason_inv_broken, reasonLabelRes("INV_BROKEN"))
+        assertEquals(R.string.reason_inv_contaminated, reasonLabelRes("INV_CONTAMINATED"))
     }
 }

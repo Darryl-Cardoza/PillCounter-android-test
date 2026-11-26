@@ -1,8 +1,11 @@
 package com.dispensesure.retail.feature.hl7.util
 
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.room.models.StockBatchEntity
 import com.dispensesure.retail.core.room.models.dtos.StockBottleInfoDto
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -285,5 +288,75 @@ class InventoryMessageBuilderTest {
         val openRow = lines.first { it.startsWith("OBX|") && it.contains("OPEN_QTY") }
         assertEquals("2000^2", sealedRow.split("|").getOrNull(5))
         assertEquals("365^3", openRow.split("|").getOrNull(5))
+    }
+
+    // ============================ OPEN-BOTTLE CONDITIONS ============================
+
+    private fun reasonBottle(id: Long, cases: List<ReasonCaseEntry>, evidence: String?, lot: String = "LOTA") =
+        StockBottleInfoDto(
+            id, 1L, "DrugA", "NDC-A", lot, "EXPA", bottleQty = 0, looseQty = 10, packageQty = 10,
+            reasonCasesJson = ReasonCaseCodec.encode(cases, evidence),
+        )
+
+    @Test
+    fun `message has one REASON_CODE per case under the group`() {
+        val raw = buildSingleChunkInventoryMessage(
+            StockBatchEntity(batchId = 1L, bucketId = "B"),
+            listOf(reasonBottle(1L, listOf(ReasonCaseEntry("INV_MISSING", 2), ReasonCaseEntry("INV_BROKEN", 1)), "/s/ev.jpg")),
+        )
+
+        val lines = raw.split("\r")
+        val invSetId = lines.first { it.startsWith("INV|") }.split("|")[1]
+        val rows = lines.filter { it.startsWith("OBX|") && it.contains("|REASON_CODE|") }
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it.split("|")[4] == invSetId })
+        assertTrue(rows.any { it.contains("|CE|") && it.contains("INV_MISSING^2") })
+        assertTrue(rows.any { it.contains("INV_BROKEN^1") })
+    }
+
+    @Test
+    fun `one photo row per unique file`() {
+        val raw = buildSingleChunkInventoryMessage(
+            StockBatchEntity(batchId = 1L, bucketId = "B"),
+            listOf(
+                reasonBottle(1L, listOf(ReasonCaseEntry("INV_BROKEN", 1)), "/s/ev1.jpg"),
+                reasonBottle(2L, listOf(ReasonCaseEntry("INV_CONTAMINATED", 2)), "/s/ev2.jpg"),
+            ),
+        )
+
+        val rpRows = raw.split("\r").filter { it.startsWith("OBX|") && it.contains("|RP|") }
+        assertEquals(2, rpRows.size)
+        assertTrue(rpRows.any { it.contains("images/ev1.jpg") })
+        assertTrue(rpRows.any { it.contains("images/ev2.jpg") })
+        // Two lines, same NDC, lot and expiry: one group.
+        assertEquals(1, raw.split("\r").count { it.startsWith("INV|") })
+        assertEquals(2, raw.split("\r").count { it.contains("|REASON_CODE|") })
+    }
+
+    @Test
+    fun `a file shared by two lines is sent once`() {
+        val raw = buildSingleChunkInventoryMessage(
+            StockBatchEntity(batchId = 1L, bucketId = "B"),
+            listOf(
+                reasonBottle(1L, listOf(ReasonCaseEntry("INV_BROKEN", 1)), "/s/same.jpg"),
+                reasonBottle(2L, listOf(ReasonCaseEntry("INV_BROKEN", 1)), "/s/same.jpg"),
+            ),
+        )
+
+        assertEquals(1, raw.split("\r").count { it.startsWith("OBX|") && it.contains("|RP|") })
+    }
+
+    @Test
+    fun `line without reasons gives the same message as before`() {
+        val plain = StockBottleInfoDto(1L, 1L, "DrugA", "NDC-A", "LOTA", "EXPA", bottleQty = 0, looseQty = 10, packageQty = 10)
+        val batch = StockBatchEntity(batchId = 1L, bucketId = "B")
+
+        val withNull = buildSingleChunkInventoryMessage(batch, listOf(plain))
+        val withBad = buildSingleChunkInventoryMessage(batch, listOf(plain.copy(reasonCasesJson = "not json")))
+
+        assertFalse(withNull.contains("REASON_CODE"))
+        // Only the generated message id and timestamp differ between runs.
+        fun body(m: String) = m.split("\r").filterNot { it.startsWith("MSH|") }
+        assertEquals(body(withNull), body(withBad))
     }
 }

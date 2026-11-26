@@ -3,6 +3,7 @@ package com.dispensesure.retail.feature.history.domain
 import androidx.annotation.StringRes
 import com.dispensesure.retail.core.models.BackCountShortfallReason
 import com.dispensesure.retail.core.models.BackCountSurplusReason
+import com.dispensesure.retail.core.models.InventoryOpenPillReason
 import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.labelRes
 
@@ -19,3 +20,4 @@ fun reasonCaseLines(
 fun reasonLabelRes(code: String): Int? =
     BackCountShortfallReason.entries.firstOrNull { it.code == code }?.labelRes()
         ?: BackCountSurplusReason.entries.firstOrNull { it.code == code }?.labelRes()
+        ?: InventoryOpenPillReason.entries.firstOrNull { it.code == code }?.labelRes()

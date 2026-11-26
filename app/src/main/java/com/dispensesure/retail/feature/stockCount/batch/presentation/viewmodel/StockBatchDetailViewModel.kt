@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.dispensesure.retail.core.analytics.collect.CountDurationTracker
 import com.dispensesure.retail.core.audit.AuditLogger
 import com.dispensesure.retail.core.audit.model.BatchDeleted
+import com.dispensesure.retail.core.models.InventoryOpenPillReason
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.StockBottleInfoDao
@@ -145,7 +148,19 @@ class StockBatchDetailViewModel @Inject constructor(
                     totalCount = sealedLots.sumOf { it.count } + openedLots.sumOf { it.count },
                     sealedBottleQty = sealedBottleQty,
                     sealedLots = sealedLots,
-                    openedLots = openedLots
+                    openedLots = openedLots,
+                    conditions = sumConditions(txns)
                 )
             }
+
+    // Every line's reasons summed per code, in the order Missing, Broken, Contaminated.
+    private fun sumConditions(lines: List<StockBottleInfoDto>): List<ReasonCaseEntry> {
+        val totals = lines
+            .flatMap { ReasonCaseCodec.decode(it.reasonCasesJson) }
+            .groupBy { it.code }
+            .mapValues { (_, entries) -> entries.sumOf { it.quantity } }
+        return InventoryOpenPillReason.entries.mapNotNull { reason ->
+            totals[reason.code]?.let { ReasonCaseEntry(reason.code, it) }
+        }
+    }
 }

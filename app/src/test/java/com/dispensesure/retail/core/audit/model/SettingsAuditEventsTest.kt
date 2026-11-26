@@ -15,6 +15,14 @@ class SettingsAuditEventsTest {
     }
 
     @Test
+    fun `inventory case event carries codes and quantities only`() {
+        val (tag, data) = AuditJson.tagAndData(InventoryCaseRecorded(3L, 9L, "INV_BROKEN", 2, 1))
+        assertEquals("INVENTORY_CASE_RECORDED", tag)
+        assertEquals(setOf("batch_id", "bottle_id", "reason_code", "quantity", "evidence_count"), data.keys)
+        assertEquals("INV_BROKEN", (data["reason_code"] as kotlinx.serialization.json.JsonPrimitive).content)
+    }
+
+    @Test
     fun `ifChanged is null when the value did not change`() {
         assertNull(SettingChanged.ifChanged(SecuritySetting.FACE_LOCK_TIMEOUT_MINUTES, 5, 5))
         assertNull(ServerConfigChanged.ifChanged(ServerSetting.PMS_PORT, 0, 0))

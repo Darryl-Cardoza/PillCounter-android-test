@@ -247,6 +247,13 @@ object AppDatabaseMigrations {
         }
     }
 
+    /** v16 → v17: adds the open-bottle condition reasons JSON column. */
+    val MIGRATION_16_17 = object : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `stock_bottle_info` ADD COLUMN `reasonCasesJson` TEXT")
+        }
+    }
+
     /** v9 → v10: adds `daily_analytics` and `analytics_counted`. No existing table changes. */
     val MIGRATION_9_10 = object : Migration(9, 10) {
         override fun migrate(db: SupportSQLiteDatabase) {

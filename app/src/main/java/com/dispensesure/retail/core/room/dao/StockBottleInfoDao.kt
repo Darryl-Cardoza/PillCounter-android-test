@@ -84,7 +84,8 @@ interface StockBottleInfoDao {
             b.expNo AS expiry,
             b.bottleQty AS bottleQty,
             b.looseQty AS looseQty,
-            dm.packageQty AS packageQty
+            dm.packageQty AS packageQty,
+            b.reasonCasesJson AS reasonCasesJson
         FROM stock_bottle_info AS b
         INNER JOIN stock_txn AS s ON b.stockTxnId = s.txnId
         LEFT JOIN drug_master AS dm ON s.drugId = dm.drugId
@@ -108,7 +109,8 @@ interface StockBottleInfoDao {
             b.bottleQty AS bottleQty,
             b.looseQty AS looseQty,
             dm.packageQty AS packageQty,
-            b.controlledImagePaths AS imagePaths
+            b.controlledImagePaths AS imagePaths,
+            b.reasonCasesJson AS reasonCasesJson
         FROM stock_bottle_info AS b
         INNER JOIN stock_txn AS s ON b.stockTxnId = s.txnId
         LEFT JOIN drug_master AS dm ON s.drugId = dm.drugId

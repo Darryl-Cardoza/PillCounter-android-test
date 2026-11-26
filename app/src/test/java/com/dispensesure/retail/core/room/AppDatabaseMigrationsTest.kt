@@ -220,6 +220,25 @@ class AppDatabaseMigrationsTest {
     }
 
     @Test
+    fun `migration 16 to 17 adds an empty reason cases column and keeps existing bottle rows`() {
+        val v16Database = openEmptyDatabase(version = 16)
+        v16Database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `stock_bottle_info` (`bottleId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`stockTxnId` INTEGER NOT NULL, `lotNo` TEXT, `looseQty` INTEGER)"
+        )
+        v16Database.execSQL("INSERT INTO stock_bottle_info (bottleId, stockTxnId, lotNo, looseQty) VALUES (5, 1, 'L5', 40)")
+
+        AppDatabaseMigrations.MIGRATION_16_17.migrate(v16Database)
+
+        v16Database.query("SELECT lotNo, looseQty, reasonCasesJson FROM stock_bottle_info WHERE bottleId = 5").use { cursor ->
+            cursor.moveToFirst()
+            assertEquals("L5", cursor.getString(0))
+            assertEquals(40, cursor.getInt(1))
+            assertEquals(true, cursor.isNull(2))
+        }
+    }
+
+    @Test
     fun `migrated dispense_txn and daily_analytics match a freshly created v16`() {
         val v13Database = openV13Database()
         AppDatabaseMigrations.MIGRATION_13_14.migrate(v13Database)

@@ -1,5 +1,7 @@
 package com.dispensesure.retail.feature.stockCount.batch.domain.model
 
+import com.dispensesure.retail.core.models.ReasonCaseEntry
+
 data class BatchLotEntry(
     val lotNo: String?,
     val expiry: String?,
@@ -15,5 +17,7 @@ data class BatchDrugGroup(
     val totalCount: Int,
     val sealedBottleQty: Int,
     val sealedLots: List<BatchLotEntry>,
-    val openedLots: List<BatchLotEntry>
+    val openedLots: List<BatchLotEntry>,
+    // Open-bottle conditions found on this drug's lines, summed per code.
+    val conditions: List<ReasonCaseEntry> = emptyList()
 )

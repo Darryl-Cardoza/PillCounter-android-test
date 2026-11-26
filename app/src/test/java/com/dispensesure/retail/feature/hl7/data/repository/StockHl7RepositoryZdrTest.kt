@@ -370,6 +370,49 @@ class StockHl7RepositoryZdrTest {
         assertFalse("separators must not stay escaped: $zds", zds.contains("\\S\\"))
     }
 
+    @Test
+    fun `ZDS carries reasonCases and the reason_evidence image`() = runTest(testDispatcher) {
+        useNative()
+        coEvery { stockBatchDao.getById(1L) } returns nativeBatch("MSG-REASON-1")
+        coEvery { stockBottleInfoDao.getByBatchId(1L) } returns listOf(
+            bottle("00093-0058-01", bottleQty = 0).copy(
+                bottleId = 9L,
+                lotNo = "L1",
+                reasonCasesJson = com.dispensesure.retail.core.models.ReasonCaseCodec.encode(
+                    listOf(
+                        com.dispensesure.retail.core.models.ReasonCaseEntry("INV_MISSING", 2),
+                        com.dispensesure.retail.core.models.ReasonCaseEntry("INV_BROKEN", 1),
+                    ),
+                    "/storage/ev_9.jpg",
+                ),
+            ),
+        )
+        var sent = ""
+        coEvery { hl7MessageSender.sendRaw(any()) } answers { sent = firstArg(); Result.success(SUCCESS_ACK) }
+
+        createRepo().sendInventory(1L)
+
+        val zds = sent.split('\r').first { it.startsWith("ZDS") }
+        assertTrue(zds, zds.contains("^9^INV_MISSING^2^/images/ev_9.jpg^00093-0058-01^L1^"))
+        assertTrue(zds, zds.contains("^9^INV_BROKEN^1^/images/ev_9.jpg^00093-0058-01^L1^"))
+        assertTrue(zds, zds.contains("/images/ev_9.jpg^reason_evidence^00093-0058-01"))
+        assertFalse("separators must not stay escaped: $zds", zds.contains("\\S\\"))
+    }
+
+    @Test
+    fun `ZDS without reasons is unchanged`() = runTest(testDispatcher) {
+        useNative()
+        coEvery { stockBatchDao.getById(1L) } returns nativeBatch("MSG-REASON-2")
+        coEvery { stockBottleInfoDao.getByBatchId(1L) } returns listOf(bottle("00093-0058-01", bottleQty = 1))
+        var sent = ""
+        coEvery { hl7MessageSender.sendRaw(any()) } answers { sent = firstArg(); Result.success(SUCCESS_ACK) }
+
+        createRepo().sendInventory(1L)
+
+        assertFalse(sent, sent.contains("INV_"))
+        assertFalse(sent, sent.contains("reason_evidence"))
+    }
+
     // Regression: packageQty is nullable, so an unknown package size makes sealed PILLS 0 while
     // the bottles were really counted. Filtering on the pill total alone dropped that stock from
     // the count the PMS receives.

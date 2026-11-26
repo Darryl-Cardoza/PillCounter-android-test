@@ -1,11 +1,15 @@
 package com.dispensesure.retail.feature.stockCount.data
 
+import android.content.Context
+import android.graphics.Bitmap
 import androidx.room.withTransaction
 import com.dispensesure.retail.core.analytics.AnalyticsService
 import com.dispensesure.retail.core.analytics.collect.CountDurationTracker
 import com.dispensesure.retail.core.events.DomainEvent
 import com.dispensesure.retail.core.events.DomainEventBus
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.AppDatabase
 import com.dispensesure.retail.core.room.dao.StockBatchDao
@@ -15,12 +19,19 @@ import com.dispensesure.retail.core.room.dao.insertNewInProgressBatch
 import com.dispensesure.retail.core.room.models.StockBottleInfoEntity
 import com.dispensesure.retail.core.room.models.StockTxnEntity
 import com.dispensesure.retail.core.room.models.enums.CountStatus
+import com.dispensesure.retail.core.utils.common.HelperFunctions.saveBitmapToFile
 import com.dispensesure.retail.core.utils.common.deleteFilesQuietly
 import com.dispensesure.retail.core.utils.logger.AppLogger
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+/** The batch and bottle line a loose count was saved into. */
+data class LooseCountSaveResult(val batchId: Long, val bottleId: Long)
 
 /** Stock count writes that span several tables, and the photo files a count leaves behind. */
 class StockCountRepository @Inject constructor(
@@ -32,6 +43,7 @@ class StockCountRepository @Inject constructor(
     private val regionProvider: RegionProvider,
     private val domainEventBus: DomainEventBus,
     private val durationTracker: CountDurationTracker,
+    @ApplicationContext private val context: Context,
 ) {
 
     private val logger = AppLogger("StockCountRepository")
@@ -42,7 +54,9 @@ class StockCountRepository @Inject constructor(
      * created), the line, the batch totals and operator, then the header as COMPLETED.
      * Throws when a write fails; nothing is kept then.
      *
-     * @return The batch id the count went into.
+     * [reasonCases] and [evidencePath] are stored on the new line as JSON (null when no cases).
+     *
+     * @return The batch and bottle ids the count went into.
      */
     suspend fun commitLooseCount(
         batchId: Long,
@@ -53,7 +67,9 @@ class StockCountRepository @Inject constructor(
         serialNumber: String?,
         loosePills: Int,
         controlledImagePaths: List<String>?,
-    ): Long {
+        reasonCases: List<ReasonCaseEntry> = emptyList(),
+        evidencePath: String? = null,
+    ): LooseCountSaveResult {
         val saved = appDatabase.withTransaction {
             val isNewBatch = batchId == 0L
             val savedBatchId = if (!isNewBatch) {
@@ -83,6 +99,7 @@ class StockCountRepository @Inject constructor(
                     bottleQty = 0,
                     looseQty = loosePills,
                     controlledImagePaths = controlledImagePaths,
+                    reasonCasesJson = ReasonCaseCodec.encode(reasonCases, evidencePath),
                 )
             )
             stockTxnDao.refreshBatchTotalNdcs(savedBatchId)
@@ -108,7 +125,18 @@ class StockCountRepository @Inject constructor(
             }
             domainEventBus.tryPost(DomainEvent.StockBottleRecorded(saved.stockTxnId, saved.bottleId))
         }
-        return saved.batchId
+        return LooseCountSaveResult(batchId = saved.batchId, bottleId = saved.bottleId)
+    }
+
+    /** Writes the open-bottle evidence photo and returns its path. A failed write throws. */
+    suspend fun saveEvidencePhoto(still: Bitmap, grayscale: Boolean): String = withContext(Dispatchers.IO) {
+        saveBitmapToFile(
+            context,
+            still,
+            "reason_evidence_${System.currentTimeMillis()}.jpg",
+            "transaction_details",
+            grayscale = grayscale,
+        )
     }
 
     /** What [commitLooseCount]'s transaction produced, carried out so events can be posted after it. */

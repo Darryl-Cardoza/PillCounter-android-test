@@ -1,4 +1,4 @@
-package com.dispensesure.retail.feature.dispense.presentation.compose
+package com.dispensesure.retail.core.utils.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +39,7 @@ import com.dispensesure.retail.ui.theme.AppTheme
 /**
  * Back-count reason popup: a checkbox per reason, a `- n +` stepper on ticked rows, and OK only
  * once the quantities add up to the gap. Not dismissible by tapping outside.
+ * With no gap it is open: any ticked reason, or the All OK row, lets OK through.
  */
 @Composable
 fun ReasonCaseDialog(
@@ -49,6 +50,7 @@ fun ReasonCaseDialog(
     onQuantity: (String, Int) -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
+    onAllOk: () -> Unit = {},
 ) {
     AlertDialog(
         onDismissRequest = onCancel,
@@ -56,7 +58,7 @@ fun ReasonCaseDialog(
         modifier = Modifier.widthIn(max = 400.dp),
         shape = RoundedCornerShape(12.dp),
         containerColor = AppTheme.extendedColors.primaryBackground,
-        text = { ReasonCaseBody(title, message, selection, onToggle, onQuantity, Modifier.fillMaxWidth()) },
+        text = { ReasonCaseBody(title, message, selection, onToggle, onQuantity, onAllOk, Modifier.fillMaxWidth()) },
         confirmButton = { ReasonCaseButtons(selection.canProceed, onCancel, onConfirm) },
     )
 }
@@ -73,6 +75,7 @@ fun ReasonCaseDialogContent(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
     buttonsModifier: Modifier = Modifier,
+    onAllOk: () -> Unit = {},
 ) {
     Surface(
         modifier = modifier.widthIn(max = 400.dp),
@@ -81,7 +84,7 @@ fun ReasonCaseDialogContent(
         tonalElevation = 6.dp,
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
-            ReasonCaseBody(title, message, selection, onToggle, onQuantity, Modifier.fillMaxWidth())
+            ReasonCaseBody(title, message, selection, onToggle, onQuantity, onAllOk, Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(24.dp))
             ReasonCaseButtons(selection.canProceed, onCancel, onConfirm, buttonsModifier)
         }
@@ -95,6 +98,7 @@ private fun ReasonCaseBody(
     selection: ReasonCaseSelection,
     onToggle: (String) -> Unit,
     onQuantity: (String, Int) -> Unit,
+    onAllOk: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val textColor = AppTheme.extendedColors.textColor
@@ -139,7 +143,20 @@ private fun ReasonCaseBody(
                 }
             }
         }
-        if (selection.entries.isNotEmpty()) {
+        if (selection.hasAllOk) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onAllOk() },
+            ) {
+                Checkbox(
+                    checked = selection.allOkSelected,
+                    onCheckedChange = { onAllOk() },
+                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary),
+                )
+                Text(text = stringResource(R.string.reason_all_ok), fontSize = 16.sp, color = textColor)
+            }
+        }
+        if (selection.entries.isNotEmpty() && selection.gap != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.reason_total_format, selection.total, selection.gap),

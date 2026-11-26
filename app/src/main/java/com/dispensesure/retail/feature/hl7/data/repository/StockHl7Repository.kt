@@ -10,6 +10,7 @@ import com.dispensesure.retail.core.audit.model.BatchSynced
 import com.dispensesure.retail.core.audit.model.PmsRequestReceived
 import com.dispensesure.retail.core.audit.model.SendTrigger
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.StockBottleInfoDao
@@ -28,6 +29,7 @@ import com.dispensesure.retail.feature.hl7.notification.Hl7Notifier
 import com.dispensesure.retail.feature.hl7.util.HL7Config
 import com.dispensesure.retail.feature.hl7.util.Hl7Format
 import com.dispensesure.retail.feature.hl7.util.InventoryMessageBuilder
+import com.dispensesure.retail.feature.hl7.util.ReasonCaseWireFormat
 import com.dispensesure.retail.feature.hl7.util.isSuccessAck
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -40,6 +42,7 @@ import org.rite.hl7.model.HL7Message
 import org.rite.hl7.model.segment.INVSegment
 import org.rite.hl7.model.segment.RXESegment
 import org.rite.hl7.model.segment.ZDRSegment
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -225,12 +228,31 @@ class StockHl7Repository @Inject constructor(
      * image OBX rows, so a controlled count made under the native format must carry them too —
      * otherwise the photo evidence for controlled stock is lost on one format and not the other.
      */
-    internal suspend fun buildInventoryImageList(batchId: Long): List<String> =
-        stockBottleInfoDao.getByBatchId(batchId).flatMap { row ->
+    internal suspend fun buildInventoryImageList(batchId: Long): List<String> {
+        val rows = stockBottleInfoDao.getByBatchId(batchId)
+        val controlledImages = rows.flatMap { row ->
             val ndc = row.ndc?.trim().orEmpty()
             row.imagePaths.orEmpty()
                 .filter { it.isNotBlank() }
                 .map { path -> "/images/$path^controlled_count^$ndc" }
+        }
+        // Open-bottle evidence photos, one row per unique file.
+        val evidenceImages = rows.mapNotNull { row ->
+            ReasonCaseCodec.decodeEvidencePath(row.reasonCasesJson)?.let { File(it).name to row.ndc?.trim().orEmpty() }
+        }.distinct().map { (file, ndc) -> "/images/$file^reason_evidence^$ndc" }
+        return controlledImages + evidenceImages
+    }
+
+    /** ZDS reason-case rows for the open-bottle conditions found on this batch's lines. */
+    internal suspend fun buildInventoryReasonCases(batchId: Long): List<String> =
+        stockBottleInfoDao.getByBatchId(batchId).flatMap { row ->
+            ReasonCaseWireFormat.inventory(
+                bottleId = row.bottleId.toString(),
+                ndc = row.ndc?.trim().orEmpty(),
+                lot = row.lotNo?.trim().orEmpty(),
+                entries = ReasonCaseCodec.decode(row.reasonCasesJson),
+                evidenceFile = ReasonCaseCodec.decodeEvidencePath(row.reasonCasesJson)?.let { File(it).name },
+            )
         }
 
     /**
@@ -286,6 +308,7 @@ class StockHl7Repository @Inject constructor(
         val ndcs = stockBottleInfoDao.getByBatchId(batchId)
             .mapNotNull { it.ndc?.trim()?.takeIf { n -> n.isNotBlank() } }.distinct()
         val imageList = buildInventoryImageList(batchId)
+        val reasonCases = buildInventoryReasonCases(batchId)
 
         // The PMS matches its request to this response on ZDR-15, not on MSH-10 alone, so both
         // the request message id and the request's own reference go back.
@@ -295,6 +318,7 @@ class StockHl7Repository @Inject constructor(
             ndcs = ndcs,
             counts = counts,
             imageList = imageList,
+            reasonCases = reasonCases,
             // userName is stored as a display string; split so the PMS gets structured components.
             operatorFamilyName = batch.userName?.trim()?.substringAfterLast(' ', "")?.takeIf { it.isNotBlank() },
             operatorGivenName = batch.userName?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() },

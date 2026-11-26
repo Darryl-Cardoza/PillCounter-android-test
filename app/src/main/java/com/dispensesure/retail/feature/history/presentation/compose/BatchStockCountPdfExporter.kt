@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.formatExpiry
 import com.dispensesure.retail.core.region.wording
@@ -15,6 +16,8 @@ import com.dispensesure.retail.core.utils.common.DateFormats
 import com.dispensesure.retail.core.utils.common.drugDisplayName
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.logger.LogEvent
+import com.dispensesure.retail.feature.history.domain.reasonCaseLines
+import com.dispensesure.retail.feature.history.domain.reasonLabelRes
 import com.dispensesure.retail.feature.stockCount.batch.domain.model.BatchDrugGroup
 import java.io.File
 import java.io.FileOutputStream
@@ -259,7 +262,9 @@ class BatchStockCountPdfExporter(private val context: Context, private val regio
         val lotsH = if (group.sealedLots.isNotEmpty())
             ROW_TBL_HDR + group.sealedLots.size * ROW_LOT + ROW_TOTAL
         else 0f
-        return ROW_DRUG_HDR + ROW_SECTION + lotsH + ROW_SECTION + CARD_PAD_BOT
+        // Conditions block: a title row and one row per condition, only when some were found.
+        val conditionsH = if (group.conditions.isNotEmpty()) ROW_SECTION + group.conditions.size * ROW_LOT else 0f
+        return ROW_DRUG_HDR + ROW_SECTION + lotsH + ROW_SECTION + conditionsH + CARD_PAD_BOT
     }
 
     private fun drawDrugCard(cv: Canvas, top: Float, group: BatchDrugGroup): Float {
@@ -349,6 +354,19 @@ class BatchStockCountPdfExporter(private val context: Context, private val regio
         // OPENED BOTTLES
         cv.drawText(context.getString(R.string.opend_bottles).uppercase(), ix, bl(y, ROW_SECTION, secLbl), secLbl)
         cv.drawText(group.openedTotal.toString(), irx, bl(y, ROW_SECTION, secVal), secVal)
+        y += ROW_SECTION
+
+        // CONDITIONS FOUND
+        if (group.conditions.isNotEmpty()) {
+            cv.drawText(context.getString(R.string.history_conditions_title).uppercase(), ix, bl(y, ROW_SECTION, secLbl), secLbl)
+            y += ROW_SECTION
+            reasonCaseLines(ReasonCaseCodec.encode(group.conditions)) { code ->
+                reasonLabelRes(code)?.let { context.getString(it) } ?: code
+            }.forEach { line ->
+                np(C_TEXT_DARK, 10f).let { cv.drawText(line, ix + 4f, bl(y, ROW_LOT, it), it) }
+                y += ROW_LOT
+            }
+        }
 
         return top + h
     }

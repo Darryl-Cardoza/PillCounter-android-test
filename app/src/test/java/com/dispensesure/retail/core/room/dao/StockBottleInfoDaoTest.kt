@@ -308,4 +308,19 @@ class StockBottleInfoDaoTest {
         assertEquals(1, result.size)
         assertEquals(listOf("/a/img1.jpg", "/a/img2.jpg"), result[0].imagePaths)
     }
+
+    @Test
+    fun `reasonCasesJson comes back through getByBatchId and observeByBatchId`() = runTest {
+        seedJoinData()
+        val json = """{"cases":[{"code":"INV_BROKEN","quantity":3}],"evidencePath":"/a/e.jpg"}"""
+        stockBottleInfoDao.insert(
+            StockBottleInfoEntity(bottleId = 1L, stockTxnId = 1L, batchId = 1L, lotNo = "L1", reasonCasesJson = json)
+        )
+
+        assertEquals(json, stockBottleInfoDao.getByBatchId(1L)[0].reasonCasesJson)
+        stockBottleInfoDao.observeByBatchId(1L).test {
+            assertEquals(json, awaitItem()[0].reasonCasesJson)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

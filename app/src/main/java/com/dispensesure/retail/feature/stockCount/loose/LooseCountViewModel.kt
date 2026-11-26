@@ -1,5 +1,6 @@
 package com.dispensesure.retail.feature.stockCount.loose
 
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -8,8 +9,12 @@ import com.dispensesure.retail.R
 import com.dispensesure.retail.core.audit.AuditLogger
 import com.dispensesure.retail.core.audit.model.BatchCreated
 import com.dispensesure.retail.core.audit.model.BatchSource
+import com.dispensesure.retail.core.audit.model.InventoryCaseRecorded
 import com.dispensesure.retail.core.audit.model.LooseCountSaved
+import com.dispensesure.retail.core.models.ReasonCaseEntry
+import com.dispensesure.retail.core.models.ReasonCaseSelection
 import com.dispensesure.retail.core.models.StepState
+import com.dispensesure.retail.core.models.inventoryOptions
 import com.dispensesure.retail.core.models.isControlledDrugType
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
@@ -25,6 +30,7 @@ import com.dispensesure.retail.core.scanning.engine.toastText
 import com.dispensesure.retail.core.scanning.logic.ScanDecoder
 import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.tourguide.TutorialData
+import com.dispensesure.retail.core.utils.common.SoundUtils
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.preference.PreferenceHelper
 import com.dispensesure.retail.feature.expiry.domain.ExpiryCard
@@ -34,7 +40,9 @@ import com.dispensesure.retail.feature.stockCount.data.StockCountRepository
 import com.dispensesure.retail.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -123,7 +131,7 @@ class LooseCountViewModel @Inject constructor(
             is LooseCountAction.AddTapped -> onAddTapped(action.detectedCount)
             is LooseCountAction.EntryDeleted -> deleteEntry(action.entryId)
             LooseCountAction.DoneTapped -> onDoneTapped()
-            LooseCountAction.EndCountConfirmed -> saveCount()
+            LooseCountAction.EndCountConfirmed -> openReasonPopup()
             LooseCountAction.EndCountDismissed -> {
                 engine.resumeFromIdle()
                 _uiState.update { state -> state.copy(showEndCountDialog = false) }
@@ -140,6 +148,17 @@ class LooseCountViewModel @Inject constructor(
             is LooseCountAction.FilteredPillsDrawn -> engine.onFilteredPills(action.filteredPills)
             LooseCountAction.ExpiryRejected -> onExpiryRejected()
             LooseCountAction.ExpiryProceeded -> onExpiryProceeded()
+            is LooseCountAction.ReasonToggled -> updateReasonSelection { it.toggle(action.code) }
+            LooseCountAction.ReasonAllOkToggled -> updateReasonSelection { it.toggleAllOk() }
+            is LooseCountAction.ReasonQuantityChanged ->
+                updateReasonSelection { it.setQuantity(action.code, action.quantity) }
+            LooseCountAction.ReasonDialogCancelled -> onReasonDialogCancelled()
+            LooseCountAction.ReasonDialogConfirmed -> onReasonDialogConfirmed()
+            LooseCountAction.EvidenceCaptureTapped -> captureEvidenceStill()
+            LooseCountAction.EvidenceRedoTapped -> _uiState.update { it.copy(capturedStill = null) }
+            LooseCountAction.EvidenceDoneTapped ->
+                _uiState.value.capturedStill?.let { evidenceStill -> saveCount(evidenceStill) }
+            LooseCountAction.EvidenceCancelled -> onEvidenceCancelled()
         }
     }
 
@@ -298,10 +317,81 @@ class LooseCountViewModel @Inject constructor(
         _uiState.update { it.copy(showEndCountDialog = true) }
     }
 
-    private fun saveCount() {
+    // End count Yes: ask about the pills before saving. Detection stays off while the popup is up.
+    private fun openReasonPopup() {
+        _uiState.update {
+            it.copy(
+                showEndCountDialog = false,
+                reasonSelection = ReasonCaseSelection(inventoryOptions(), gap = null, hasAllOk = true),
+            )
+        }
+        engine.pauseDetection()
+    }
+
+    private fun updateReasonSelection(change: (ReasonCaseSelection) -> ReasonCaseSelection) {
+        _uiState.update { state -> state.reasonSelection?.let { state.copy(reasonSelection = change(it)) } ?: state }
+    }
+
+    // Cancel keeps every ADD and goes back to counting; nothing is saved.
+    private fun onReasonDialogCancelled() {
+        _uiState.update { it.copy(reasonSelection = null) }
+        engine.resumeFromIdle()
+    }
+
+    /** OK in the popup: save now, or move to the one photo when a reason needs it. */
+    private fun onReasonDialogConfirmed() {
+        val state = _uiState.value
+        val selection = state.reasonSelection ?: return
+        if (!selection.canProceed || state.isSaving || state.isCapturingEvidence) return
+        if (selection.needsEvidence) {
+            // No counting frames arrive on the photo step, so the idle overlay must not fire.
+            engine.stopIdleTimer()
+            _uiState.update { it.copy(isCapturingEvidence = true, capturedStill = null) }
+        } else {
+            saveCount(null)
+        }
+    }
+
+    // Leaving the photo step: back to the popup with nothing ticked.
+    private fun onEvidenceCancelled() {
+        _uiState.update { state ->
+            state.copy(
+                isCapturingEvidence = false,
+                capturedStill = null,
+                reasonSelection = state.reasonSelection?.copy(entries = emptyList(), allOkSelected = false),
+            )
+        }
+    }
+
+    // The reason photo: wanted only while the photo step is open.
+    private fun captureEvidenceStill() {
+        if (_uiState.value.isCapturing) return
+        _uiState.update { it.copy(isCapturing = true) }
+        val captureStarted = engine.captureStill(
+            onCaptured = { evidenceStill ->
+                _uiState.update { it.copy(isCapturing = false) }
+                if (_uiState.value.isCapturingEvidence) _uiState.update { it.copy(capturedStill = evidenceStill) }
+            },
+            onError = { _uiState.update { it.copy(isCapturing = false) } },
+        )
+        if (!captureStarted) {
+            _uiState.update { it.copy(isCapturing = false) }
+            return
+        }
+        SoundUtils.playCaptureSound()
+        viewModelScope.launch {
+            _uiState.update { it.copy(showFlash = true) }
+            delay(350)
+            _uiState.update { it.copy(showFlash = false) }
+        }
+    }
+
+    private fun saveCount(evidenceStill: Bitmap?) {
         val countedDrug = _uiState.value.drug ?: return
+        val selection = _uiState.value.reasonSelection ?: return
         if (_uiState.value.isSaving) return
         _uiState.update { it.copy(showEndCountDialog = false, isSaving = true) }
+        val reasonCases = selection.entries
         // Controlled drugs (CII–CVI, or C/N/TS in Canada) keep their photos on the saved line; others are deleted.
         val isControlled = isControlledDrugType(countedDrug.drugType, countedDrug.region)
         viewModelScope.launch {
@@ -309,8 +399,10 @@ class LooseCountViewModel @Inject constructor(
             val state = _uiState.value
             val savedEntries = state.entries
             val photoPaths = savedEntries.mapNotNull { entry -> entry.imagePath }
+            var evidencePath: String? = null
             try {
-                val savedBatchId = stockCountRepository.commitLooseCount(
+                evidencePath = evidenceStill?.let { stockCountRepository.saveEvidencePhoto(it, engine.isGrayscale()) }
+                val saveResult = stockCountRepository.commitLooseCount(
                     batchId = batchId,
                     // During the tour a new batch goes in the tutorial bucket, as ensureBatchCreated does.
                     bucketId = if (FtueController.state.isActive) TutorialData.BUCKET else bucketId,
@@ -320,23 +412,49 @@ class LooseCountViewModel @Inject constructor(
                     serialNumber = state.serialNumber,
                     loosePills = state.totalCount,
                     controlledImagePaths = if (isControlled) photoPaths.takeIf { it.isNotEmpty() } else null,
+                    reasonCases = reasonCases,
+                    evidencePath = evidencePath,
                 )
                 if (!isControlled) stockCountRepository.deletePhotos(photoPaths)
                 logLooseCountSaved(
                     ndc = countedDrug.ndc,
                     lot = state.lotNumber,
                     looseQty = state.totalCount,
-                    savedBatchId = savedBatchId
+                    savedBatchId = saveResult.batchId
                 )
+                logInventoryCases(reasonCases, saveResult.batchId, saveResult.bottleId, hasEvidence = evidencePath != null)
                 // An ADD that landed while saving stays, so leaving still deletes its photo.
-                _uiState.update { it.copy(entries = it.entries - savedEntries.toSet(), isSaving = false) }
-                _effects.send(LooseCountEffect.CountSaved(savedBatchId))
+                _uiState.update {
+                    it.copy(
+                        entries = it.entries - savedEntries.toSet(),
+                        isSaving = false,
+                        reasonSelection = null,
+                        isCapturingEvidence = false,
+                        capturedStill = null,
+                    )
+                }
+                _effects.send(LooseCountEffect.CountSaved(saveResult.batchId))
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 // Rolled back: the list stays so Proceed can be tried again.
                 logger.e("Loose count save failed; counts kept for a retry", error)
-                _uiState.update { it.copy(isSaving = false) }
+                evidencePath?.let { stockCountRepository.deletePhotos(listOf(it)) }
+                _uiState.update {
+                    it.copy(isSaving = false, reasonSelection = null, isCapturingEvidence = false, capturedStill = null)
+                }
+                engine.resumeFromIdle()
                 _effects.send(LooseCountEffect.ShowToast(R.string.batch_stock_count_save_failed))
             }
+        }
+    }
+
+    // One event per case, after LooseCountSaved. Codes and quantities only.
+    private fun logInventoryCases(cases: List<ReasonCaseEntry>, savedBatchId: Long, bottleId: Long, hasEvidence: Boolean) {
+        cases.forEach { case ->
+            auditLogger.logOutsideTour(
+                InventoryCaseRecorded(savedBatchId, bottleId, case.code, case.quantity, if (hasEvidence) 1 else 0)
+            )
         }
     }
 
@@ -358,6 +476,7 @@ class LooseCountViewModel @Inject constructor(
                 expirationDate = null,
                 serialNumber = null,
                 entries = emptyList(),
+                capturedStill = null,
             )
         }
         engine.clearDetectedPills()
@@ -380,6 +499,7 @@ class LooseCountViewModel @Inject constructor(
         super.onCleared()
         // Leaving without saving: the photos have no line to belong to.
         stockCountRepository.deletePhotos(_uiState.value.entries.mapNotNull { entry -> entry.imagePath })
+        _uiState.update { it.copy(capturedStill = null) }
         engine.close()
     }
 }

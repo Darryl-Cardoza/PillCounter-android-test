@@ -23,12 +23,12 @@ import com.dispensesure.retail.core.tourguide.TourDialogHost
 import com.dispensesure.retail.core.tourguide.tourTarget
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.CommonDialog
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.CommonSingleSelectDialog
+import com.dispensesure.retail.core.utils.compose.ReasonCaseDialog
+import com.dispensesure.retail.core.utils.compose.ReasonCaseDialogContent
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountUiState
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowUiState
-import com.dispensesure.retail.feature.dispense.presentation.compose.ReasonCaseDialog
-import com.dispensesure.retail.feature.dispense.presentation.compose.ReasonCaseDialogContent
 import com.dispensesure.retail.feature.dispense.presentation.compose.TargetPillsCountDialog
 import com.dispensesure.retail.feature.expiry.presentation.compose.ExpiryWarningDialog
 
@@ -64,7 +64,7 @@ fun DispenseCountDialogs(
         val isSurplus = countState.reasonDiscrepancy is BackCountDiscrepancy.Surplus
         ReasonCaseDialog(
             title = stringResource(if (isSurplus) R.string.reason_title_surplus else R.string.reason_title_shortfall),
-            message = stringResource(R.string.reason_select_format, selection.gap),
+            message = stringResource(R.string.reason_select_format, selection.gap ?: 0),
             selection = selection,
             onToggle = { code -> onCountAction(DispenseCountAction.ReasonToggled(code)) },
             onQuantity = { code, quantity -> onCountAction(DispenseCountAction.ReasonQuantityChanged(code, quantity)) },
@@ -79,7 +79,7 @@ fun DispenseCountDialogs(
         TourDialogHost(state = FtueController.state, onNext = { onCountAction(DispenseCountAction.TourReasonNext) }) {
             ReasonCaseDialogContent(
                 title = stringResource(R.string.reason_title_shortfall),
-                message = stringResource(R.string.reason_select_format, demoSelection.gap),
+                message = stringResource(R.string.reason_select_format, demoSelection.gap ?: 0),
                 selection = demoSelection,
                 onToggle = { code -> demoSelection = demoSelection.toggle(code) },
                 onQuantity = { code, quantity -> demoSelection = demoSelection.setQuantity(code, quantity) },

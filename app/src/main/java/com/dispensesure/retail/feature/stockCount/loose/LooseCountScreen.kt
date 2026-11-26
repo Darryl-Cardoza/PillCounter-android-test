@@ -57,6 +57,7 @@ import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.CommonDialog
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.showToast
 import com.dispensesure.retail.core.utils.common.navigateBackToDashboard
 import com.dispensesure.retail.core.utils.compose.BreathingDotsLoader
+import com.dispensesure.retail.core.utils.compose.ReasonCaseDialog
 import com.dispensesure.retail.core.utils.permission.rememberPermissionStateDetailed
 import com.dispensesure.retail.feature.expiry.presentation.compose.ExpiryWarningDialog
 import com.dispensesure.retail.navigation.Screen
@@ -173,9 +174,11 @@ fun LooseCountScreen(
 
     // Back closes View All, then the idle scrim, then leaves; leaving drops the count.
     // While a save runs back does nothing: leaving would delete photos the save is keeping.
+    // The reason photo step comes first and goes back to the popup.
     BackHandler {
         when {
             uiState.isSaving -> Unit
+            uiState.isCapturingEvidence -> viewModel.onAction(LooseCountAction.EvidenceCancelled)
             showHistory -> showHistory = false
             engineState.showIdleOverlay -> viewModel.onAction(LooseCountAction.ResumeFromIdleTapped)
             else -> leaveScreen()
@@ -213,6 +216,20 @@ fun LooseCountScreen(
         )
     }
 
+    // Hidden while the reason photo is taken; the selection stays for the save.
+    uiState.reasonSelection?.takeIf { !uiState.isCapturingEvidence }?.let { selection ->
+        ReasonCaseDialog(
+            title = stringResource(R.string.reason_title_inventory),
+            message = stringResource(R.string.reason_message_inventory),
+            selection = selection,
+            onToggle = { code -> viewModel.onAction(LooseCountAction.ReasonToggled(code)) },
+            onQuantity = { code, quantity -> viewModel.onAction(LooseCountAction.ReasonQuantityChanged(code, quantity)) },
+            onCancel = { viewModel.onAction(LooseCountAction.ReasonDialogCancelled) },
+            onConfirm = { viewModel.onAction(LooseCountAction.ReasonDialogConfirmed) },
+            onAllOk = { viewModel.onAction(LooseCountAction.ReasonAllOkToggled) },
+        )
+    }
+
     if (showResetDialog) {
         CommonDialog(
             title = stringResource(R.string.reset_count_title),
@@ -239,6 +256,17 @@ fun LooseCountScreen(
         )
     }
 
+    // "Take one photo showing all 3 pills — 1 missing, 2 broken" for the reason photo step.
+    val evidencePrompt = uiState.reasonSelection
+        ?.takeIf { uiState.isCapturingEvidence }
+        ?.let { selection ->
+            val parts = selection.entries.map { entry ->
+                val label = selection.options.first { it.code == entry.code }.labelRes
+                "${entry.quantity} ${stringResource(label).lowercase()}"
+            }
+            stringResource(R.string.reason_photograph_format, selection.total, parts.joinToString(", "))
+        }
+
     val countedDrug = uiState.drug
     val countPanelState = CountPanelState(
         drugName = countedDrug?.drugName.orEmpty(),
@@ -259,8 +287,10 @@ fun LooseCountScreen(
         isIdle = engineState.showIdleOverlay,
         showGloveIcon = uiState.stage == LooseCountStage.COUNTING && countedDrug?.isHazardous == true,
         glovesDetected = engineState.glovesDetected,
-        hasStill = false,
-        isCapturing = false,
+        hasStill = uiState.capturedStill != null,
+        isCapturing = uiState.isCapturing,
+        isEvidenceCapture = uiState.isCapturingEvidence,
+        evidencePrompt = evidencePrompt,
     )
     val historyRows = remember(uiState.entries) {
         uiState.entries.map { entry ->
@@ -292,7 +322,7 @@ fun LooseCountScreen(
             if (cameraPermissionState.granted) {
                 CameraFeed(
                     isCameraPaused = engineState.isCameraPaused,
-                    isStillShown = false,
+                    isStillShown = uiState.capturedStill != null,
                     onFrame = { imageProxy ->
                         // uiState is read live here; CameraFeed keeps the first lambda it gets.
                         if (uiState.stage == LooseCountStage.SCAN_CONTAINER) {
@@ -315,8 +345,8 @@ fun LooseCountScreen(
                     stepType = uiState.currentStep,
                     // An open count has no target, so no pill is ever excess.
                     showExcessPills = false,
-                    capturedStill = null,
-                    showFlash = false,
+                    capturedStill = uiState.capturedStill,
+                    showFlash = uiState.showFlash,
                     addPops = viewModel.addPops,
                     onFilteredPills = { filteredPills ->
                         viewModel.onAction(LooseCountAction.FilteredPillsDrawn(filteredPills))
@@ -338,10 +368,10 @@ fun LooseCountScreen(
                         onDone = { viewModel.onAction(LooseCountAction.DoneTapped) },
                         onShowHistory = { showHistory = true },
                         onCountSteady = { viewModel.onAction(LooseCountAction.CountSteadied) },
-                        // An open count has no VIAL step.
-                        onCapture = {},
-                        onRedoCapture = {},
-                        onSaveCapture = {},
+                        // The capture bar only shows on the reason photo step.
+                        onCapture = { viewModel.onAction(LooseCountAction.EvidenceCaptureTapped) },
+                        onRedoCapture = { viewModel.onAction(LooseCountAction.EvidenceRedoTapped) },
+                        onSaveCapture = { viewModel.onAction(LooseCountAction.EvidenceDoneTapped) },
                         onReset = if (uiState.canReset) {
                             { showResetDialog = true }
                         } else null,
@@ -430,7 +460,7 @@ fun LooseCountScreen(
                     } else {
                         Modifier.align(Alignment.CenterStart)
                     },
-                    onClick = { if (!uiState.isSaving) leaveScreen() },
+                    onClick = { if (!uiState.isSaving && !uiState.isCapturingEvidence) leaveScreen() },
                 )
             }
         }

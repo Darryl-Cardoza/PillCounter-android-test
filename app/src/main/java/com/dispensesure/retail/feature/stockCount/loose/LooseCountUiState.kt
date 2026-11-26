@@ -1,7 +1,9 @@
 package com.dispensesure.retail.feature.stockCount.loose
 
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.camera.core.ImageProxy
+import com.dispensesure.retail.core.models.ReasonCaseSelection
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.scanning.domain.model.DetectedPill
@@ -42,6 +44,13 @@ data class LooseCountUiState(
     val isVoiceOverEnabled: Boolean = false,
     // Expiry advisory for the scanned container; counting waits until Proceed or Cancel.
     val expiryWarning: ExpiryWarning? = null,
+    // Non-null means the "any issues with these pills" popup is open.
+    val reasonSelection: ReasonCaseSelection? = null,
+    // The one reason photo step: its still, the shutter in flight and the flash.
+    val isCapturingEvidence: Boolean = false,
+    val capturedStill: Bitmap? = null,
+    val isCapturing: Boolean = false,
+    val showFlash: Boolean = false,
 ) {
     val totalCount: Int
         get() = entries.sumOf { entry -> entry.pillCount }
@@ -70,6 +79,15 @@ sealed interface LooseCountAction {
     data class FilteredPillsDrawn(val filteredPills: List<DetectedPill>) : LooseCountAction
     data object ExpiryRejected : LooseCountAction
     data object ExpiryProceeded : LooseCountAction
+    data class ReasonToggled(val code: String) : LooseCountAction
+    data object ReasonAllOkToggled : LooseCountAction
+    data class ReasonQuantityChanged(val code: String, val quantity: Int) : LooseCountAction
+    data object ReasonDialogCancelled : LooseCountAction
+    data object ReasonDialogConfirmed : LooseCountAction
+    data object EvidenceCaptureTapped : LooseCountAction
+    data object EvidenceRedoTapped : LooseCountAction
+    data object EvidenceDoneTapped : LooseCountAction
+    data object EvidenceCancelled : LooseCountAction
 }
 
 /** One-off things the screen does for its view model. */
