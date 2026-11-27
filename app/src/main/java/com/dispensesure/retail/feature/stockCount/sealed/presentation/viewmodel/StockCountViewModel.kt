@@ -18,6 +18,7 @@ import com.dispensesure.retail.core.audit.model.BottleLineDeleted
 import com.dispensesure.retail.core.audit.model.LineDeleted
 import com.dispensesure.retail.core.audit.model.LineEdited
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
 import com.dispensesure.retail.core.room.dao.StockBatchDao
@@ -36,6 +37,7 @@ import com.dispensesure.retail.core.scanning.domain.model.DrugLookup
 import com.dispensesure.retail.core.scanning.logic.ScanDecoder
 import com.dispensesure.retail.core.tourguide.FtueController
 import com.dispensesure.retail.core.tourguide.TutorialData
+import com.dispensesure.retail.core.utils.common.deleteFilesQuietly
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.logger.LogEvent
 import com.dispensesure.retail.core.utils.preference.PreferenceHelper
@@ -706,6 +708,12 @@ class StockCountViewModel @Inject constructor(
         lastSameNdcIncrementAtMs = 0L
     }
 
+    // A deleted line owns its reason photo and controlled-drug photos; remove the files too.
+    private fun deleteLinePhotos(reasonCasesJson: String?, controlledPaths: List<String>?) {
+        val paths = listOfNotNull(ReasonCaseCodec.decodeEvidencePath(reasonCasesJson)) + controlledPaths.orEmpty()
+        deleteFilesQuietly(paths, logger)
+    }
+
     /**
      * Persists the given active NDC into the current batch. Shared by ADD and
      * by the auto-commit path when a different NDC is scanned while one is
@@ -748,6 +756,7 @@ class StockCountViewModel @Inject constructor(
             if (existing != null && active.bottles <= 0 && (existing.looseQty ?: 0) == 0) {
                 // Card dropped to 0 bottles: an empty line would never be found again, so remove it.
                 stockBottleInfoDao.delete(existing.bottleId)
+                deleteLinePhotos(existing.reasonCasesJson, existing.controlledImagePaths)
                 logger.d("INV_SCAN persistActive DELETED empty bottleId=${existing.bottleId}")
                 // Removing a line lowers the transaction's totals; the ledger reconciles to the
                 // new figures and applies a negative delta, undoing what this line contributed.
@@ -1015,6 +1024,7 @@ class StockCountViewModel @Inject constructor(
                     if (edit == null) {
                         // Both rows removed — drop the bottle line.
                         stockBottleInfoDao.delete(dto.bottleId)
+                        deleteLinePhotos(dto.reasonCasesJson, dto.imagePaths)
                         auditLogger.logOutsideTour(
                             LineDeleted(
                                 batchId = batchId,
@@ -1033,6 +1043,7 @@ class StockCountViewModel @Inject constructor(
                     val newLooseQty = edit.second
                     if ((newBottleQty ?: 0) <= 0 && (newLooseQty ?: 0) <= 0) {
                         stockBottleInfoDao.delete(dto.bottleId)
+                        deleteLinePhotos(dto.reasonCasesJson, dto.imagePaths)
                         auditLogger.logOutsideTour(
                             LineDeleted(
                                 batchId = batchId,

@@ -262,7 +262,7 @@ fun LooseCountScreen(
         ?.let { selection ->
             val parts = selection.entries.map { entry ->
                 val label = selection.options.first { it.code == entry.code }.labelRes
-                "${entry.quantity} ${stringResource(label).lowercase()}"
+                stringResource(R.string.reason_photo_part_format, entry.quantity, stringResource(label))
             }
             stringResource(R.string.reason_photograph_format, selection.total, parts.joinToString(", "))
         }

@@ -32,7 +32,6 @@ import com.dispensesure.retail.core.region.formatExpiry
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveDp
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveSpForBatchScreen
 import com.dispensesure.retail.core.utils.common.drugDisplayName
-import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.feature.history.domain.reasonCaseLines
 import com.dispensesure.retail.feature.history.domain.reasonLabelRes
@@ -128,9 +127,10 @@ fun BatchNdcCard(
 @Composable
 private fun BatchConditionsSection(conditions: List<ReasonCaseEntry>) {
     val context = LocalContext.current
-    val lines = reasonCaseLines(ReasonCaseCodec.encode(conditions)) { code ->
-        reasonLabelRes(code)?.let { context.getString(it) } ?: code
-    }
+    val lines = reasonCaseLines(
+        conditions,
+        { code -> reasonLabelRes(code)?.let { context.getString(it) } ?: code },
+    ) { label, qty -> context.getString(R.string.reason_line_format, label, qty) }
     Text(
         text = stringResource(R.string.history_conditions_title),
         color = AppTheme.extendedColors.textColor.copy(alpha = 0.7f),

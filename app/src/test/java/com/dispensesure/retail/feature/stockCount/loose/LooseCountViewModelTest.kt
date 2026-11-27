@@ -317,6 +317,13 @@ class LooseCountViewModelTest {
     }
 
     @Test
+    fun `opening the reason popup stops the idle timer`() = runTest {
+        popupViewModel()
+
+        verify { engine.stopIdleTimer() }
+    }
+
+    @Test
     fun `a hazardous drug turns on the tray check and loads the glove model`() = runTest {
         countingViewModel(scannedDrug = drug(isHazardous = true))
 

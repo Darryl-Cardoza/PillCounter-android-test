@@ -7,11 +7,8 @@ import org.rite.hl7.builder.ZdsDirection
 /** The ZDS reason-case rows sent with a dispense, in the same layout iOS sends. */
 object ReasonCaseWireFormat {
 
-    /**
-     * ZDS context for an open-bottle condition. The AAR names it `INVENTORY_CASE`, but iOS writes
-     * the literal "INVENTORY": confirm with the PMS spec before release. One place to change.
-     */
-    val INVENTORY_CONTEXT = ZdsContextType.INVENTORY_CASE
+    // ZDS context for an open-bottle condition: the same literal iOS sends.
+    const val INVENTORY_CONTEXT = "INVENTORY"
 
     /**
      * One row per entry: `context^txnId^code^quantity^image^^^direction`. The direction comes from

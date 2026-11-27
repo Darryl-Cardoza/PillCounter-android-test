@@ -48,7 +48,7 @@ class ReasonCaseWireFormatTest {
         assertEquals(1, lines.size)
         assertEquals(8, lines.single().split("^").size)
         assertEquals(
-            "${ReasonCaseWireFormat.INVENTORY_CONTEXT}^9^INV_BROKEN^3^/images/ev.jpg^00093-0058^L1^",
+            "INVENTORY^9^INV_BROKEN^3^/images/ev.jpg^00093-0058^L1^",
             lines.single(),
         )
     }

@@ -326,6 +326,8 @@ class LooseCountViewModel @Inject constructor(
             )
         }
         engine.pauseDetection()
+        // A long wait on the popup must not fire the idle screen under the dialog.
+        engine.stopIdleTimer()
     }
 
     private fun updateReasonSelection(change: (ReasonCaseSelection) -> ReasonCaseSelection) {
@@ -499,7 +501,6 @@ class LooseCountViewModel @Inject constructor(
         super.onCleared()
         // Leaving without saving: the photos have no line to belong to.
         stockCountRepository.deletePhotos(_uiState.value.entries.mapNotNull { entry -> entry.imagePath })
-        _uiState.update { it.copy(capturedStill = null) }
         engine.close()
     }
 }

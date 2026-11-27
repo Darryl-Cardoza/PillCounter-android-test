@@ -8,7 +8,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.dispensesure.retail.R
-import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.formatExpiry
 import com.dispensesure.retail.core.region.wording
@@ -360,9 +359,10 @@ class BatchStockCountPdfExporter(private val context: Context, private val regio
         if (group.conditions.isNotEmpty()) {
             cv.drawText(context.getString(R.string.history_conditions_title).uppercase(), ix, bl(y, ROW_SECTION, secLbl), secLbl)
             y += ROW_SECTION
-            reasonCaseLines(ReasonCaseCodec.encode(group.conditions)) { code ->
-                reasonLabelRes(code)?.let { context.getString(it) } ?: code
-            }.forEach { line ->
+            reasonCaseLines(
+                group.conditions,
+                { code -> reasonLabelRes(code)?.let { context.getString(it) } ?: code },
+            ) { label, qty -> context.getString(R.string.reason_line_format, label, qty) }.forEach { line ->
                 np(C_TEXT_DARK, 10f).let { cv.drawText(line, ix + 4f, bl(y, ROW_LOT, it), it) }
                 y += ROW_LOT
             }

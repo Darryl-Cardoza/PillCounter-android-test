@@ -19,6 +19,13 @@ class ReasonCaseLinesTest {
     }
 
     @Test
+    fun `entries give the same lines without json`() {
+        val entries = listOf(ReasonCaseEntry("BCS_MISSING", 1), ReasonCaseEntry("BCS_BROKEN", 3))
+
+        assertEquals(listOf("Missing x 1", "Broken x 3"), reasonCaseLines(entries, { labels.getValue(it) }, formatLine))
+    }
+
+    @Test
     fun `unknown code falls back to the raw code`() {
         val json = ReasonCaseCodec.encode(listOf(ReasonCaseEntry("ZZZ_NEW", 2)))
 
