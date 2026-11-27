@@ -458,6 +458,39 @@ class DispenseCountRepositoryTest {
     }
 
     @Test
+    fun `saving reasons again deletes the previous evidence file`() = runTest {
+        val first = temporaryFolder.newFile("first.jpg")
+        val second = temporaryFolder.newFile("second.jpg")
+        mockkObject(HelperFunctions)
+        every { HelperFunctions.saveBitmapToFile(any(), any(), any(), any(), any()) } returnsMany
+            listOf(first.absolutePath, second.absolutePath)
+        val txnId = insertTxn()
+        val still: Bitmap = mockk(relaxed = true)
+        val entries = listOf(ReasonCaseEntry("BCS_BROKEN", 1))
+
+        repository.saveBackCountReasons(txnId, entries, still, grayscale = false)
+        repository.saveBackCountReasons(txnId, entries, still, grayscale = false)
+
+        assertFalse(first.exists())
+        assertTrue(second.exists())
+        assertEquals(second.absolutePath, ReasonCaseCodec.decodeEvidencePath(db.dispenseTxnDao().getById(txnId)!!.reasonCasesJson))
+    }
+
+    @Test
+    fun `saving reasons again without a photo still deletes the previous evidence file`() = runTest {
+        val first = temporaryFolder.newFile("first.jpg")
+        val txnId = insertTxn()
+        db.dispenseTxnDao().updateReasonCases(
+            txnId, ReasonCaseCodec.encode(listOf(ReasonCaseEntry("BCS_BROKEN", 1)), first.absolutePath),
+        )
+
+        repository.saveBackCountReasons(txnId, listOf(ReasonCaseEntry("BCS_MISSING", 2)), evidenceStill = null, grayscale = false)
+
+        assertFalse(first.exists())
+        assertNull(ReasonCaseCodec.decodeEvidencePath(db.dispenseTxnDao().getById(txnId)!!.reasonCasesJson))
+    }
+
+    @Test
     fun `reset clears the reasons column and deletes the evidence file`() = runTest {
         val photo = temporaryFolder.newFile("evidence.jpg")
         val txnId = insertTxn()

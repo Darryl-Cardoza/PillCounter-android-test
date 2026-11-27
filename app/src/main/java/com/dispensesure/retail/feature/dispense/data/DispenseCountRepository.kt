@@ -278,7 +278,13 @@ class DispenseCountRepository @Inject constructor(
                 grayscale = grayscale,
             )
         }
+        // A retry after a failed completion saves again; the earlier photo would be left unreferenced.
+        val oldPath = ReasonCaseCodec.decodeEvidencePath(dispenseTxnDao.getById(txnId)?.reasonCasesJson)
         dispenseTxnDao.updateReasonCases(txnId, ReasonCaseCodec.encode(entries, path))
+        // Deleted after the new JSON is saved, so a failed write never loses the old photo.
+        if (oldPath != null && oldPath != path) {
+            withContext(Dispatchers.IO) { deleteFilesQuietly(listOf(oldPath), logger) }
+        }
     }
 
     /** The txn's saved vial still, decrypted when needed. Null when there is none or it can't be read. */
