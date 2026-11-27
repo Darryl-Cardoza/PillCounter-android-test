@@ -64,6 +64,7 @@ import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.labelRes
 import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.shortFillReasonOf
+import com.dispensesure.retail.feature.history.domain.legacyNoteOrNull
 import com.dispensesure.retail.feature.history.domain.reasonCaseLines
 import com.dispensesure.retail.feature.history.domain.reasonLabelRes
 import com.dispensesure.retail.core.region.LocalRegion
@@ -292,20 +293,6 @@ private fun TabletDrugInfoLeftContent(
 
     DispensedDrugDetailsPager(pages = dispensedPages, isSubstitute = isSubstitute, collapsible = collapsible)
 
-    SectionBox(
-        title = stringResource(R.string.notes),
-        allowCollapse = collapsible,
-        defaultExpanded = true,
-        spacious = true,
-    ) {
-        Text(
-            text = note.ifBlank { "—" },
-            color = AppTheme.extendedColors.textColor,
-            fontSize = 14.sp,
-            lineHeight = 20.sp
-        )
-    }
-
     // Only back counts that needed reasons have this card.
     val context = LocalContext.current
     val reasonLines = remember(reasonCasesJson) {
@@ -323,6 +310,23 @@ private fun TabletDrugInfoLeftContent(
         ) {
             Text(
                 text = reasonLines.joinToString("\n"),
+                color = AppTheme.extendedColors.textColor,
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
+        }
+    }
+
+    // Old records only: notes are no longer entered.
+    legacyNoteOrNull(note)?.let { legacyNote ->
+        SectionBox(
+            title = stringResource(R.string.notes),
+            allowCollapse = collapsible,
+            defaultExpanded = true,
+            spacious = true,
+        ) {
+            Text(
+                text = legacyNote,
                 color = AppTheme.extendedColors.textColor,
                 fontSize = 14.sp,
                 lineHeight = 20.sp

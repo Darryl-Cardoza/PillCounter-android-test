@@ -9,8 +9,6 @@ import com.dispensesure.retail.core.audit.AuditLogger
 import com.dispensesure.retail.core.audit.model.BackCountCaseRecorded
 import com.dispensesure.retail.core.audit.model.CountDeleted
 import com.dispensesure.retail.core.audit.model.DispenseReset
-import com.dispensesure.retail.core.audit.model.NoteAdded
-import com.dispensesure.retail.core.audit.model.NoteSkipped
 import com.dispensesure.retail.core.audit.model.VialPhotoMode
 import com.dispensesure.retail.core.audit.model.VialPhotoSaved
 import com.dispensesure.retail.core.models.BackCountDiscrepancy
@@ -149,7 +147,7 @@ class DispenseCountViewModel @Inject constructor(
     // How the still on screen was taken, recorded on VIAL_PHOTO_SAVED.
     private var capturedStillMode = VialPhotoMode.MANUAL
 
-    /** Tour: set once Done goes straight to confirm (notes setting off), so the VIAL wait ends. */
+    /** Tour: set once Done goes straight to confirm, so the VIAL wait ends. */
     private var confirmDoneStarted = false
 
     // Set once completion starts, so a double tap can't complete or send the txn twice.
@@ -201,13 +199,6 @@ class DispenseCountViewModel @Inject constructor(
             DispenseCountAction.VialSaveTapped -> _uiState.value.capturedStill?.let { vialStill -> commitVialStill(vialStill) }
             is DispenseCountAction.TargetCountEntered -> onTargetCountEntered(action.targetCount)
             DispenseCountAction.TargetCountDismissed -> _uiState.update { it.copy(showTargetCountDialog = false) }
-            DispenseCountAction.NoteDismissed -> _uiState.update { it.copy(showNotesDialog = false) }
-            DispenseCountAction.NoteSkipped -> {
-                _uiState.update { it.copy(showNotesDialog = false) }
-                auditLogger.logOutsideTour(NoteSkipped(activeTxnId))
-                completeDispense()
-            }
-            is DispenseCountAction.NoteSaved -> onNoteSaved(action.note)
             is DispenseCountAction.ReasonToggled -> updateReasonSelection { it.toggle(action.code) }
             is DispenseCountAction.ReasonQuantityChanged ->
                 updateReasonSelection { it.setQuantity(action.code, action.quantity) }
@@ -669,13 +660,8 @@ class DispenseCountViewModel @Inject constructor(
                     return@launch
                 }
                 val total = dispenseCountRepository.totalPillCount(activeTxnId)
-                val finishOutcome = DispenseWorkflow.finish(
-                    totalPillCount = total,
-                    notesDialogOn = preferenceHelper.getShowNotesDialogSetting(),
-                )
-                when (finishOutcome) {
+                when (DispenseWorkflow.finish(totalPillCount = total)) {
                     FinishOutcome.NoCounts -> showToast(R.string.no_transaction_found)
-                    FinishOutcome.AskNote -> _uiState.update { it.copy(showNotesDialog = true) }
                     FinishOutcome.Complete -> completeDispense()
                 }
             } catch (e: CancellationException) {
@@ -749,23 +735,6 @@ class DispenseCountViewModel @Inject constructor(
                 showGenericError()
             } finally {
                 isSavingReasons = false
-            }
-        }
-    }
-
-    private fun onNoteSaved(note: String) {
-        _uiState.update { it.copy(showNotesDialog = false) }
-        viewModelScope.launch {
-            try {
-                dispenseCountRepository.saveNote(activeTxnId, note)
-                // Only that a note exists and its length; the text never reaches the audit log.
-                auditLogger.logOutsideTour(NoteAdded(activeTxnId, noteLength = note.length))
-                completeDispense()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.e("Failed to save note and confirm done", e, event = LogEvent.PILL_COUNT_FAILED)
-                showGenericError()
             }
         }
     }
@@ -1031,8 +1000,7 @@ class DispenseCountViewModel @Inject constructor(
     /**
      * True when VIAL is the final step of the active workflow. The auto-capture
      * path uses this to decide whether scanning the vial should finish the flow
-     * outright (complete the transaction, or show the notes prompt when that
-     * setting is on) or merely capture the still and wait for the user to tap Done
+     * outright (complete the transaction) or merely capture the still and wait for the user to tap Done
      * before advancing to the remaining step(s).
      */
     private fun isVialLastStep(): Boolean = _uiState.value.steps.lastOrNull() == StepState.VIAL
@@ -1099,7 +1067,7 @@ class DispenseCountViewModel @Inject constructor(
 
     private fun commitVialStill(vialStill: Bitmap) {
         // Guard only the photo write. finishDispense has exits that leave the user on VIAL
-        // (notes dialog dismissed, total 0), so a Done re-tap must still advance the flow.
+        // (total 0), so a Done re-tap must still advance the flow.
         if (!captureCommitted) {
             captureCommitted = true
             val grayscale = engine.isGrayscale()
@@ -1187,10 +1155,10 @@ class DispenseCountViewModel @Inject constructor(
             _uiState.update { it.copy(capturedStill = demoStill) }
             commitVialStill(demoStill)
         }
-        // VIAL stays the current step until the reason popup is closed or the note is answered (notes on)
-        // or the txn is confirmed (notes off), so any of those is as good as leaving VIAL.
+        // VIAL stays the current step until the reason popup is closed or the txn is
+        // confirmed, so either is as good as leaving VIAL.
         withTimeout(TourActionTimeoutMs) {
-            while (_uiState.value.currentStep == StepState.VIAL && !_uiState.value.showNotesDialog &&
+            while (_uiState.value.currentStep == StepState.VIAL &&
                 !_uiState.value.showTourReasonDialog && !confirmDoneStarted
             ) delay(50)
         }

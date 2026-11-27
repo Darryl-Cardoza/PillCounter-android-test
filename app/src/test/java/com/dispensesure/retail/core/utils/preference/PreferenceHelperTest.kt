@@ -332,19 +332,6 @@ class PreferenceHelperTest {
         assertEquals(context, helper.getContext())
     }
 
-    // ─────────────────────────── UI DIALOG FLAGS ───────────────────────────
-
-    @Test
-    fun `getShowNotesDialogSetting defaults to true`() {
-        assertTrue(helper.getShowNotesDialogSetting())
-    }
-
-    @Test
-    fun `saveShowNotesDialogSetting false is retrievable`() {
-        helper.saveShowNotesDialogSetting(false)
-        assertFalse(helper.getShowNotesDialogSetting())
-    }
-
     // ─────────────────────────── HISTORY RETENTION ───────────────────────────
 
     @Test

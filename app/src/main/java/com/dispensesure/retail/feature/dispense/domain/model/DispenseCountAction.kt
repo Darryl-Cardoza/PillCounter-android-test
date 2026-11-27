@@ -39,9 +39,6 @@ sealed interface DispenseCountAction {
     // ── Dialogs ──
     data class TargetCountEntered(val targetCount: Int) : DispenseCountAction
     data object TargetCountDismissed : DispenseCountAction
-    data object NoteDismissed : DispenseCountAction
-    data object NoteSkipped : DispenseCountAction
-    data class NoteSaved(val note: String) : DispenseCountAction
     data class ReasonToggled(val code: String) : DispenseCountAction
     data class ReasonQuantityChanged(val code: String, val quantity: Int) : DispenseCountAction
     data object ReasonDialogCancelled : DispenseCountAction

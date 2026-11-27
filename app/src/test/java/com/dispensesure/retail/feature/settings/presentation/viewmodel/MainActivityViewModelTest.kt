@@ -164,7 +164,6 @@ class MainActivityViewModelTest {
         sessionHealthController = mockk(relaxed = true)
 
         // Defaults so init doesn't crash.
-        every { preferenceHelper.getShowNotesDialogSetting() } returns false
         every { preferenceHelper.getHistoryRetention() } returns 30
         every { preferenceHelper.isSoundEnabled() } returns false
         every { preferenceHelper.isHapticEnabled() } returns false
@@ -751,17 +750,6 @@ class MainActivityViewModelTest {
     }
 
     // ─────────────────────────── toggles ───────────────────────────
-
-    @Test
-    fun `toggleAskToAddNotes updates state and prefs`() = runTest(testDispatcher) {
-        val vm = createViewModel()
-        advanceUntilIdle()
-
-        vm.toggleAskToAddNotes(true)
-
-        assertTrue(vm.isAskToAddNotes.value)
-        verify { preferenceHelper.saveShowNotesDialogSetting(true) }
-    }
 
     @Test
     fun `toggleSoundOnOff updates state and prefs`() = runTest(testDispatcher) {

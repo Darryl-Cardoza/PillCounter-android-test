@@ -234,9 +234,7 @@ object DispenseMessageBuilder {
 
             buildCommonNotes(
                 txnId = txn.txnId.toString(),
-                note = txn.note,
-                totalCount = totalCount,
-                expectedCount = txn.targetCount
+                totalCount = totalCount
             ).forEach { note ->
                     nte { nte ->
                         nte.setId = note.setId
@@ -454,9 +452,6 @@ object DispenseMessageBuilder {
                 z.startTime = txn.createdAt.takeIf { it > 0 }?.let { hl7Timestamp(it) } ?: now
                 z.finishTime = now
                 z.transactionId = txn.txnId.toString()
-                // A caret in free-form operator text must stay escaped, or the ZDS-wide unescape
-                // below would turn it into a component separator and shift every later field.
-                z.note = txn.note?.replace("^", " ")
                 z.unitOfMeasure = "TAB"
                 if (bottleDetails.isNotEmpty()) z.bottleDetails = bottleDetails
                 z.verificationStatus = if (isNdcVerified) "V" else "U"
@@ -830,20 +825,9 @@ object DispenseMessageBuilder {
 
     private fun buildCommonNotes(
         txnId: String,
-        note: String?,
-        totalCount: Int,
-        expectedCount: Int? = null
+        totalCount: Int
     ): List<NoteRow> {
-        var comment = "Transaction Id: $txnId | Status: Completed | Total Count: $totalCount"
-
-        if (expectedCount != null && expectedCount != totalCount) {
-            val diff = totalCount - expectedCount
-            comment += " | Count Mismatch: Expected $expectedCount, Counted $totalCount, Diff $diff"
-        }
-
-        note?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            comment += " | Note: $it"
-        }
+        val comment = "Transaction Id: $txnId | Status: Completed | Total Count: $totalCount"
 
         return listOf(
             NoteRow(

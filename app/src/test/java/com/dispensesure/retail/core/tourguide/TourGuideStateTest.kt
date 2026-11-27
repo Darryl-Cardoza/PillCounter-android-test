@@ -105,17 +105,6 @@ class TourGuideStateTest {
     }
 
     @Test
-    fun `start drops the note step when notes are off`() = runTest {
-        val state = TourGuideState(
-            stepsFor = { listOf(step("x1", it), step(NOTE_STEP_ID, it)) },
-            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
-        )
-        state.start(listOf(TourSection.DISPENSE), notesEnabled = false)
-        assertEquals(listOf("x1"), state.steps.map { it.id })
-        assertTrue(state.isLastStep)
-    }
-
-    @Test
     fun `awaitTracked waits for a cancelled tracked job to finish`() = runTest {
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         val state = TestScopeState(scope)

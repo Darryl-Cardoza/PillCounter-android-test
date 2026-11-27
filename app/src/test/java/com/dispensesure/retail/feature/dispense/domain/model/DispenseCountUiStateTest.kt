@@ -30,7 +30,6 @@ class DispenseCountUiStateTest {
         assertFalse(state.showFlash)
         assertFalse(state.isCapturing)
         assertFalse(state.showTargetCountDialog)
-        assertFalse(state.showNotesDialog)
         assertNull(state.reasonSelection)
         assertFalse(state.isCapturingEvidence)
         assertFalse(state.showAddBottleDialog)

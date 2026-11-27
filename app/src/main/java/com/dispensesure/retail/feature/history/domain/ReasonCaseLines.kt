@@ -23,6 +23,9 @@ fun reasonCaseLines(
     formatLine: (String, Int) -> String,
 ): List<String> = entries.map { entry -> formatLine(labelFor(entry.code), entry.quantity) }
 
+/** The saved note trimmed, or null when it is null or blank (so no card is shown). */
+fun legacyNoteOrNull(note: String?): String? = note?.trim()?.takeIf { it.isNotEmpty() }
+
 /** The label string for a stored reason code, or null for an unknown code. */
 @StringRes
 fun reasonLabelRes(code: String): Int? =

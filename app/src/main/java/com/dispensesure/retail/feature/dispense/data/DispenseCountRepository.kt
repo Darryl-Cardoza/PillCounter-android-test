@@ -79,8 +79,6 @@ class DispenseCountRepository @Inject constructor(
 
     suspend fun saveTargetCount(txnId: Long, targetCount: Int) = dispenseTxnDao.updateTargetCount(txnId, targetCount)
 
-    suspend fun saveNote(txnId: Long, note: String) = dispenseTxnDao.updateNote(txnId, note)
-
     suspend fun saveShortFill(txnId: Long, dispensedCount: Int, reason: DispenseShortFillReason) =
         dispenseTxnDao.updateShortFill(txnId, dispensedCount, reason.code)
 

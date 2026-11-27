@@ -60,8 +60,6 @@ fun SettingsScreen(
     navController: NavController,
     viewModel: MainActivityViewModel = hiltViewModel()
 ) {
-    val isAskToAddNotes by viewModel.isAskToAddNotes.collectAsState()
-
     val historyOptions = stringArrayResource(R.array.history_options).toList()
     val historyOptionDays = HistoryRetention.optionsDays
     val selectedDays by viewModel.selectedHistoryOption.collectAsState()
@@ -236,11 +234,6 @@ fun SettingsScreen(
                     expanded = openCard == SettingsCard.GENERAL,
                     onHeaderClick = { onCardClick(SettingsCard.GENERAL) }
                 ) {
-                    SettingsRow(
-                        labelRes = R.string.setting_ask_to_add_notes,
-                        checked = isAskToAddNotes,
-                        onCheckedChange = { viewModel.toggleAskToAddNotes(it) }
-                    )
                     SettingsRow(
                         labelRes = R.string.setting_save_history_for,
                         onClick = { showHistoryDialog = true },

@@ -35,11 +35,6 @@ class DispenseCountActionTest {
     }
 
     @Test
-    fun noteSaved_carriesTheNote() {
-        assertEquals("note", DispenseCountAction.NoteSaved(note = "note").note)
-    }
-
-    @Test
     fun dataObjects_areSingletons() {
         assertSame(DispenseCountAction.DoneTapped, DispenseCountAction.DoneTapped)
         assertSame(DispenseCountAction.VialSaveTapped, DispenseCountAction.VialSaveTapped)

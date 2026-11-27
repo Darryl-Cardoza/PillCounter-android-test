@@ -293,24 +293,19 @@ class DispenseWorkflowTest {
 
     @Test
     fun `finishing with nothing counted saves nothing`() {
-        assertEquals(FinishOutcome.NoCounts, DispenseWorkflow.finish(0, true))
+        assertEquals(FinishOutcome.NoCounts, DispenseWorkflow.finish(0))
     }
 
     @Test
-    fun `finishing asks for a note when the setting is on`() {
-        assertEquals(FinishOutcome.AskNote, DispenseWorkflow.finish(30, true))
-    }
-
-    @Test
-    fun `finish with notes setting off and back count short completes`() {
-        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30, false))
+    fun `finish with counts completes`() {
+        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30))
     }
 
     @Test
     fun `finishing otherwise completes`() {
-        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30, false))
+        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30))
         // Short, but not on the back count.
-        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30, false))
+        assertEquals(FinishOutcome.Complete, DispenseWorkflow.finish(30))
     }
 
     // ─────────────────────────── offerSkipBackCount ───────────────────────────

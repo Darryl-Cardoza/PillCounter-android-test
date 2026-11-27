@@ -135,9 +135,6 @@ interface StockBatchDao {
     @Query("UPDATE stock_batch SET status = 'COMPLETED', endDateTime = :endDateTime, updatedAt = :endDateTime WHERE batchId = :batchId")
     suspend fun markAsCompleted(batchId: Long, endDateTime: Long = System.currentTimeMillis()): Int
 
-    @Query("UPDATE stock_batch SET note = :note, updatedAt = :now WHERE batchId = :batchId")
-    suspend fun updateNote(batchId: Long, note: String?, now: Long = System.currentTimeMillis()): Int
-
     // ────────────────────────────── Utility ──────────────────────────────
 
     /**

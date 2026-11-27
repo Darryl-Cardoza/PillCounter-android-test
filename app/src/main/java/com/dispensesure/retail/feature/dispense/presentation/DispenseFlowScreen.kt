@@ -44,7 +44,6 @@ import com.dispensesure.retail.core.scanning.presentation.compose.CountingPaused
 import com.dispensesure.retail.core.scanning.presentation.compose.LiveCountCircle
 import com.dispensesure.retail.core.scanning.presentation.compose.count.CountPanelState
 import com.dispensesure.retail.core.tourguide.FtueController
-import com.dispensesure.retail.core.tourguide.NOTE_STEP_ID
 import com.dispensesure.retail.core.tourguide.REASON_STEP_ID
 import com.dispensesure.retail.core.tourguide.TourActionTimeoutMs
 import com.dispensesure.retail.core.tourguide.TourGuideOverlay
@@ -786,8 +785,8 @@ fun DispenseFlowScreen(
         // VerifyRxDetailsInlinePanel renders inline in this same window with its own
         // TourGuideOverlay, and both would otherwise render duplicate scrims/tooltips
         // for the same "verify_rx_proceed" target.
-        // d_note and d_reason are drawn by their dialog's own window (TourDialogHost).
-        if (!dispenseState.showRxDetails && ftueState.currentStep?.id != NOTE_STEP_ID && ftueState.currentStep?.id != REASON_STEP_ID) {
+        // d_reason is drawn by its dialog's own window (TourDialogHost).
+        if (!dispenseState.showRxDetails && ftueState.currentStep?.id != REASON_STEP_ID) {
             val tourDemoDrugName = stringResource(R.string.tour_demo_drug_name)
             TourGuideOverlay(
                 state = ftueState,

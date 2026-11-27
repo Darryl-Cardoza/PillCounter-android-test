@@ -22,4 +22,14 @@ class FtueStepsTest {
 
         assertTrue(step.targetIds.contains("reason_dialog_actions"))
     }
+
+    @Test
+    fun `dispense steps end with d_reason`() {
+        assertEquals(REASON_STEP_ID, tourStepsFor(TourSection.DISPENSE).last().id)
+    }
+
+    @Test
+    fun `stock steps end with s_end_count`() {
+        assertEquals("s_end_count", stockIds.last())
+    }
 }
