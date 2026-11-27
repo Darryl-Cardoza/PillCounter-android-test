@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,6 +32,9 @@ import com.dispensesure.retail.core.region.formatExpiry
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveDp
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.responsiveSpForBatchScreen
 import com.dispensesure.retail.core.utils.common.drugDisplayName
+import com.dispensesure.retail.core.models.ReasonCaseEntry
+import com.dispensesure.retail.feature.history.domain.reasonCaseLines
+import com.dispensesure.retail.feature.history.domain.reasonLabelRes
 import com.dispensesure.retail.feature.stockCount.batch.domain.model.BatchDrugGroup
 import com.dispensesure.retail.feature.stockCount.batch.domain.model.BatchLotEntry
 import com.dispensesure.retail.ui.theme.AppTheme
@@ -109,9 +113,38 @@ fun BatchNdcCard(
                     total = group.openedTotal,
                     lots = group.openedLots
                 )
+                if (group.conditions.isNotEmpty()) {
+                    Spacer(Modifier.height(responsiveDp(20.dp)))
+                    BatchConditionsSection(group.conditions)
+                }
                 Spacer(Modifier.height(12.dp))
             }
         }
+    }
+}
+
+/** "Conditions Found" lines such as "Broken x 3", for open bottles that had problems. */
+@Composable
+private fun BatchConditionsSection(conditions: List<ReasonCaseEntry>) {
+    val context = LocalContext.current
+    val lines = reasonCaseLines(
+        conditions,
+        { code -> reasonLabelRes(code)?.let { context.getString(it) } ?: code },
+    ) { label, qty -> context.getString(R.string.reason_line_format, label, qty) }
+    Text(
+        text = stringResource(R.string.history_conditions_title),
+        color = AppTheme.extendedColors.textColor.copy(alpha = 0.7f),
+        fontSize = responsiveSpForBatchScreen(12.sp),
+        fontWeight = FontWeight.SemiBold
+    )
+    Spacer(Modifier.height(responsiveDp(8.dp)))
+    lines.forEach { line ->
+        Text(
+            text = line,
+            color = AppTheme.extendedColors.textColor,
+            fontSize = responsiveSpForBatchScreen(12.sp),
+            modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+        )
     }
 }
 

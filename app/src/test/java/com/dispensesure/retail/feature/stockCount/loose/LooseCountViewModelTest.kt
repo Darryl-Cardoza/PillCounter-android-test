@@ -3,6 +3,9 @@ package com.dispensesure.retail.feature.stockCount.loose
 import android.graphics.Bitmap
 import androidx.lifecycle.SavedStateHandle
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.audit.AuditLogger
+import com.dispensesure.retail.core.audit.model.InventoryCaseRecorded
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
@@ -24,6 +27,7 @@ import com.dispensesure.retail.core.utils.preference.PreferenceHelper
 import com.dispensesure.retail.feature.expiry.domain.ExpiryFlow
 import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
 import com.dispensesure.retail.feature.expiry.domain.ExpiryReason
+import com.dispensesure.retail.feature.stockCount.data.LooseCountSaveResult
 import com.dispensesure.retail.feature.stockCount.data.StockCountRepository
 import com.dispensesure.retail.navigation.Screen
 import com.dispensesure.retail.util.MainDispatcherRule
@@ -73,6 +77,7 @@ class LooseCountViewModelTest {
     private val stockCountRepository: StockCountRepository = mockk(relaxed = true)
     private val preferenceHelper: PreferenceHelper = mockk(relaxed = true)
     private val engine: PillCountingEngine = mockk(relaxed = true)
+    private val auditLogger: AuditLogger = mockk(relaxed = true)
     private val engineEvents = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 8)
     private val engineFactory = object : PillCountingEngine.Factory {
         override fun create(scope: CoroutineScope): PillCountingEngine = engine
@@ -92,8 +97,10 @@ class LooseCountViewModelTest {
             DrugLookup.Found(drug(), fromServer = false)
         every { stockCountRepository.observeCanReset(any()) } returns flowOf(true)
         coEvery {
-            stockCountRepository.commitLooseCount(any(), any(), any(), any(), any(), any(), any(), any())
-        } returns 7L
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        } returns LooseCountSaveResult(7L, 70L)
     }
 
     private fun createViewModel(
@@ -114,7 +121,7 @@ class LooseCountViewModelTest {
         preferenceHelper = preferenceHelper,
         engineFactory = engineFactory,
         regionProvider = regionProvider,
-        auditLogger = io.mockk.mockk(relaxed = true),
+        auditLogger = auditLogger,
         // Today is 2026-02-10 for the expiry check.
         expiryGate = ExpiryGate(
             preferenceHelper, mockk(relaxed = true), Clock.fixed(Instant.parse("2026-02-10T12:00:00Z"), ZoneOffset.UTC),
@@ -159,6 +166,40 @@ class LooseCountViewModelTest {
         coEvery { engine.saveCountPhoto(any(), any(), any()) } returns SavedPhoto(photoPath, null)
         viewModel.onAction(LooseCountAction.AddTapped(pillCount))
         advanceUntilIdle()
+    }
+
+    /** End count Yes, then All OK and OK in the popup: the save path with no reasons. */
+    private fun LooseCountViewModel.confirmEndCountAllOk() {
+        onAction(LooseCountAction.EndCountConfirmed)
+        onAction(LooseCountAction.ReasonAllOkToggled)
+        onAction(LooseCountAction.ReasonDialogConfirmed)
+    }
+
+    /** A counted bottle with the popup open after End count Yes. */
+    private fun TestScope.popupViewModel(): LooseCountViewModel {
+        val viewModel = countingViewModel()
+        addPills(viewModel, pillCount = 5, photoPath = "/photos/1.jpg")
+        viewModel.onAction(LooseCountAction.DoneTapped)
+        viewModel.onAction(LooseCountAction.EndCountConfirmed)
+        return viewModel
+    }
+
+    /** Makes the engine hand back [still] when a photo is taken. */
+    private fun stubStill(still: Bitmap) {
+        every { engine.captureStill(any(), any()) } answers {
+            firstArg<(Bitmap) -> Unit>().invoke(still)
+            true
+        }
+    }
+
+    /** Popup open, [code] ticked, OK tapped, and a photo taken: sitting on the photo step. */
+    private fun TestScope.photoStepViewModel(code: String = "INV_BROKEN", still: Bitmap = mockk(relaxed = true)): LooseCountViewModel {
+        val viewModel = popupViewModel()
+        stubStill(still)
+        viewModel.onAction(LooseCountAction.ReasonToggled(code))
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        viewModel.onAction(LooseCountAction.EvidenceCaptureTapped)
+        return viewModel
     }
 
     /** Runs what the system runs when the screen leaves the back stack. */
@@ -273,6 +314,13 @@ class LooseCountViewModelTest {
             engine.pauseDetection()
             engine.resumeDetection()
         }
+    }
+
+    @Test
+    fun `opening the reason popup stops the idle timer`() = runTest {
+        popupViewModel()
+
+        verify { engine.stopIdleTimer() }
     }
 
     @Test
@@ -432,7 +480,9 @@ class LooseCountViewModelTest {
         assertEquals("/photos/1.jpg", entry.imagePath)
         assertEquals(5, viewModel.uiState.value.totalCount)
         coVerify(exactly = 0) {
-            stockCountRepository.commitLooseCount(any(), any(), any(), any(), any(), any(), any(), any())
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
         }
     }
 
@@ -553,7 +603,7 @@ class LooseCountViewModelTest {
         addPills(viewModel, pillCount = 3, photoPath = "/photos/2.jpg")
         viewModel.onAction(LooseCountAction.DoneTapped)
 
-        viewModel.onAction(LooseCountAction.EndCountConfirmed)
+        viewModel.confirmEndCountAllOk()
         advanceUntilIdle()
 
         coVerify(exactly = 1) {
@@ -580,7 +630,7 @@ class LooseCountViewModelTest {
         addPills(viewModel, pillCount = 5, photoPath = "/photos/1.jpg")
         viewModel.onAction(LooseCountAction.DoneTapped)
 
-        viewModel.onAction(LooseCountAction.EndCountConfirmed)
+        viewModel.confirmEndCountAllOk()
         advanceUntilIdle()
 
         coVerify { stockCountRepository.commitLooseCount(0L, "B2", any(), any(), any(), any(), any(), any()) }
@@ -594,7 +644,7 @@ class LooseCountViewModelTest {
         FtueController.start(listOf(TourSection.DISPENSE), hl7Enabled = false, notesEnabled = false, bucketsEnabled = true)
 
         try {
-            viewModel.onAction(LooseCountAction.EndCountConfirmed)
+            viewModel.confirmEndCountAllOk()
             advanceUntilIdle()
         } finally {
             FtueController.end() // process-wide singleton: don't leak the tour into other tests
@@ -625,7 +675,7 @@ class LooseCountViewModelTest {
         viewModel.onAction(LooseCountAction.AddTapped(3))
         viewModel.onAction(LooseCountAction.DoneTapped)
 
-        viewModel.onAction(LooseCountAction.EndCountConfirmed)
+        viewModel.confirmEndCountAllOk()
         advanceUntilIdle()
         photoSaved.complete(SavedPhoto("/photos/2.jpg", null))
         advanceUntilIdle()
@@ -651,7 +701,7 @@ class LooseCountViewModelTest {
         addPills(viewModel, pillCount = 3, photoPath = "/photos/2.jpg")
         viewModel.onAction(LooseCountAction.DoneTapped)
 
-        viewModel.onAction(LooseCountAction.EndCountConfirmed)
+        viewModel.confirmEndCountAllOk()
         advanceUntilIdle()
 
         verify { stockCountRepository.deletePhotos(listOf("/photos/1.jpg", "/photos/2.jpg")) }
@@ -663,7 +713,7 @@ class LooseCountViewModelTest {
         addPills(viewModel, pillCount = 5, photoPath = "/photos/1.jpg")
         viewModel.onAction(LooseCountAction.DoneTapped)
 
-        viewModel.onAction(LooseCountAction.EndCountConfirmed)
+        viewModel.confirmEndCountAllOk()
         advanceUntilIdle()
 
         coVerify {
@@ -677,14 +727,16 @@ class LooseCountViewModelTest {
     @Test
     fun `a failed save keeps the counts and shows the save-failed toast`() = runTest {
         coEvery {
-            stockCountRepository.commitLooseCount(any(), any(), any(), any(), any(), any(), any(), any())
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
         } throws IllegalStateException("disk full")
         val viewModel = countingViewModel()
         val effects = collectEffects(viewModel)
         addPills(viewModel, pillCount = 5, photoPath = "/photos/1.jpg")
         viewModel.onAction(LooseCountAction.DoneTapped)
 
-        viewModel.onAction(LooseCountAction.EndCountConfirmed)
+        viewModel.confirmEndCountAllOk()
         advanceUntilIdle()
 
         assertEquals(listOf(LooseCountEffect.ShowToast(R.string.batch_stock_count_save_failed)), effects)
@@ -739,12 +791,311 @@ class LooseCountViewModelTest {
         val viewModel = countingViewModel(scannedDrug = drug(drugType = "CII"))
         addPills(viewModel, pillCount = 5, photoPath = "/photos/1.jpg")
         viewModel.onAction(LooseCountAction.DoneTapped)
-        viewModel.onAction(LooseCountAction.EndCountConfirmed)
+        viewModel.confirmEndCountAllOk()
         advanceUntilIdle()
 
         viewModel.clearForTest()
 
         verify(exactly = 0) { stockCountRepository.deletePhotos(listOf("/photos/1.jpg")) }
+    }
+
+    // ─────────────────────────── Open-bottle condition reasons ───────────────────────────
+
+    @Test
+    fun `end count yes opens the popup and does not save`() = runTest {
+        val viewModel = popupViewModel()
+
+        val selection = viewModel.uiState.value.reasonSelection!!
+        assertNull(selection.gap)
+        assertTrue(selection.hasAllOk)
+        assertEquals(listOf("INV_MISSING", "INV_BROKEN", "INV_CONTAMINATED"), selection.options.map { it.code })
+        assertFalse(viewModel.uiState.value.showEndCountDialog)
+        verify { engine.pauseDetection() }
+        coVerify(exactly = 0) {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
+    @Test
+    fun `cancel closes the popup and keeps the entries`() = runTest {
+        val viewModel = popupViewModel()
+
+        viewModel.onAction(LooseCountAction.ReasonDialogCancelled)
+
+        assertNull(viewModel.uiState.value.reasonSelection)
+        assertEquals(1, viewModel.uiState.value.entries.size)
+        verify { engine.resumeFromIdle() }
+        coVerify(exactly = 0) {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
+    @Test
+    fun `all ok saves with no cases and no photo`() = runTest {
+        val viewModel = popupViewModel()
+        val effects = collectEffects(viewModel)
+
+        viewModel.onAction(LooseCountAction.ReasonAllOkToggled)
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            stockCountRepository.commitLooseCount(
+                7L, "B2", 100L, "L1", "12-31-2027", "S1", 5, null, emptyList(), null,
+            )
+        }
+        coVerify(exactly = 0) { stockCountRepository.saveEvidencePhoto(any(), any()) }
+        verify(exactly = 0) { auditLogger.logOutsideTour(any<InventoryCaseRecorded>()) }
+        assertEquals(listOf(LooseCountEffect.CountSaved(7L)), effects)
+        assertNull(viewModel.uiState.value.reasonSelection)
+    }
+
+    @Test
+    fun `missing only saves without a photo`() = runTest {
+        val viewModel = popupViewModel()
+
+        viewModel.onAction(LooseCountAction.ReasonToggled("INV_MISSING"))
+        viewModel.onAction(LooseCountAction.ReasonQuantityChanged("INV_MISSING", 2))
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isCapturingEvidence)
+        coVerify(exactly = 1) {
+            stockCountRepository.commitLooseCount(
+                7L, "B2", 100L, "L1", "12-31-2027", "S1", 5, null,
+                listOf(ReasonCaseEntry("INV_MISSING", 2)), null,
+            )
+        }
+        coVerify(exactly = 0) { stockCountRepository.saveEvidencePhoto(any(), any()) }
+    }
+
+    @Test
+    fun `defective pills are counted apart from the loose total`() = runTest {
+        val viewModel = popupViewModel()
+
+        viewModel.onAction(LooseCountAction.ReasonToggled("INV_MISSING"))
+        viewModel.onAction(LooseCountAction.ReasonQuantityChanged("INV_MISSING", 4))
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        advanceUntilIdle()
+
+        coVerify { stockCountRepository.commitLooseCount(any(), any(), any(), any(), any(), any(), 5, any(), any(), any()) }
+    }
+
+    @Test
+    fun `broken opens the photo step`() = runTest {
+        val viewModel = popupViewModel()
+
+        viewModel.onAction(LooseCountAction.ReasonToggled("INV_BROKEN"))
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+
+        assertTrue(viewModel.uiState.value.isCapturingEvidence)
+        assertNull(viewModel.uiState.value.capturedStill)
+        coVerify(exactly = 0) {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
+    @Test
+    fun `photo done saves the cases with the photo path`() = runTest {
+        val still = mockk<Bitmap>(relaxed = true)
+        coEvery { stockCountRepository.saveEvidencePhoto(still, any()) } returns "/photos/evidence.jpg"
+        val viewModel = photoStepViewModel(still = still)
+        assertEquals(still, viewModel.uiState.value.capturedStill)
+
+        viewModel.onAction(LooseCountAction.EvidenceDoneTapped)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            stockCountRepository.commitLooseCount(
+                7L, "B2", 100L, "L1", "12-31-2027", "S1", 5, null,
+                listOf(ReasonCaseEntry("INV_BROKEN", 1)), "/photos/evidence.jpg",
+            )
+        }
+        assertNull(viewModel.uiState.value.capturedStill)
+        assertNull(viewModel.uiState.value.reasonSelection)
+        assertFalse(viewModel.uiState.value.isCapturingEvidence)
+    }
+
+    @Test
+    fun `redo clears the still`() = runTest {
+        val viewModel = photoStepViewModel()
+
+        viewModel.onAction(LooseCountAction.EvidenceRedoTapped)
+
+        assertNull(viewModel.uiState.value.capturedStill)
+        assertTrue(viewModel.uiState.value.isCapturingEvidence)
+    }
+
+    @Test
+    fun `evidence cancelled returns to the popup cleared`() = runTest {
+        val viewModel = photoStepViewModel()
+
+        viewModel.onAction(LooseCountAction.EvidenceCancelled)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isCapturingEvidence)
+        assertNull(state.capturedStill)
+        assertTrue(state.reasonSelection!!.entries.isEmpty())
+        assertTrue(state.reasonSelection!!.hasAllOk)
+        assertEquals(1, state.entries.size)
+    }
+
+    @Test
+    fun `OK is ignored until something is ticked`() = runTest {
+        val viewModel = popupViewModel()
+
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isCapturingEvidence)
+        assertFalse(viewModel.uiState.value.isSaving)
+        coVerify(exactly = 0) {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
+    @Test
+    fun `double tap on photo done saves once`() = runTest {
+        coEvery { stockCountRepository.saveEvidencePhoto(any(), any()) } returns "/photos/evidence.jpg"
+        val viewModel = photoStepViewModel()
+
+        viewModel.onAction(LooseCountAction.EvidenceDoneTapped)
+        viewModel.onAction(LooseCountAction.EvidenceDoneTapped)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
+    @Test
+    fun `double tap on OK saves once`() = runTest {
+        val viewModel = popupViewModel()
+        viewModel.onAction(LooseCountAction.ReasonToggled("INV_MISSING"))
+
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+    }
+
+    @Test
+    fun `save failure deletes the photo file and keeps the entries`() = runTest {
+        coEvery { stockCountRepository.saveEvidencePhoto(any(), any()) } returns "/photos/evidence.jpg"
+        coEvery {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        } throws IllegalStateException("disk full")
+        val viewModel = photoStepViewModel()
+        val effects = collectEffects(viewModel)
+
+        viewModel.onAction(LooseCountAction.EvidenceDoneTapped)
+        advanceUntilIdle()
+
+        verify { stockCountRepository.deletePhotos(listOf("/photos/evidence.jpg")) }
+        val state = viewModel.uiState.value
+        assertEquals(1, state.entries.size)
+        assertNull(state.reasonSelection)
+        assertNull(state.capturedStill)
+        assertFalse(state.isCapturingEvidence)
+        assertFalse(state.isSaving)
+        assertEquals(listOf(LooseCountEffect.ShowToast(R.string.batch_stock_count_save_failed)), effects)
+    }
+
+    @Test
+    fun `retry works after a failed save`() = runTest {
+        coEvery {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        } throws IllegalStateException("disk full") andThen LooseCountSaveResult(7L, 70L)
+        val viewModel = popupViewModel()
+        viewModel.onAction(LooseCountAction.ReasonAllOkToggled)
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        advanceUntilIdle()
+
+        viewModel.onAction(LooseCountAction.DoneTapped)
+        viewModel.confirmEndCountAllOk()
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) {
+            stockCountRepository.commitLooseCount(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+            )
+        }
+        assertTrue(viewModel.uiState.value.entries.isEmpty())
+    }
+
+    @Test
+    fun `one audit event per case with the bottle id`() = runTest {
+        coEvery { stockCountRepository.saveEvidencePhoto(any(), any()) } returns "/photos/evidence.jpg"
+        val viewModel = popupViewModel()
+        stubStill(mockk(relaxed = true))
+        viewModel.onAction(LooseCountAction.ReasonToggled("INV_MISSING"))
+        viewModel.onAction(LooseCountAction.ReasonQuantityChanged("INV_MISSING", 2))
+        viewModel.onAction(LooseCountAction.ReasonToggled("INV_BROKEN"))
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        viewModel.onAction(LooseCountAction.EvidenceCaptureTapped)
+
+        viewModel.onAction(LooseCountAction.EvidenceDoneTapped)
+        advanceUntilIdle()
+
+        verify { auditLogger.logOutsideTour(InventoryCaseRecorded(7L, 70L, "INV_MISSING", 2, 1)) }
+        verify { auditLogger.logOutsideTour(InventoryCaseRecorded(7L, 70L, "INV_BROKEN", 1, 1)) }
+    }
+
+    @Test
+    fun `a case saved without a photo has evidence count 0`() = runTest {
+        val viewModel = popupViewModel()
+        viewModel.onAction(LooseCountAction.ReasonToggled("INV_MISSING"))
+
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        advanceUntilIdle()
+
+        verify { auditLogger.logOutsideTour(InventoryCaseRecorded(7L, 70L, "INV_MISSING", 1, 0)) }
+    }
+
+    @Test
+    fun `zero count still shows the toast and no popup`() = runTest {
+        val viewModel = countingViewModel()
+        val effects = collectEffects(viewModel)
+
+        viewModel.onAction(LooseCountAction.DoneTapped)
+
+        assertEquals(listOf(LooseCountEffect.ShowToast(R.string.no_transaction_found)), effects)
+        assertNull(viewModel.uiState.value.reasonSelection)
+        assertFalse(viewModel.uiState.value.showEndCountDialog)
+    }
+
+    @Test
+    fun `a photo that lands after leaving the photo step is dropped`() = runTest {
+        val viewModel = popupViewModel()
+        var deliver: ((Bitmap) -> Unit)? = null
+        every { engine.captureStill(any(), any()) } answers { deliver = firstArg(); true }
+        viewModel.onAction(LooseCountAction.ReasonToggled("INV_BROKEN"))
+        viewModel.onAction(LooseCountAction.ReasonDialogConfirmed)
+        viewModel.onAction(LooseCountAction.EvidenceCaptureTapped)
+        viewModel.onAction(LooseCountAction.EvidenceCancelled)
+
+        deliver!!.invoke(mockk(relaxed = true))
+
+        assertNull(viewModel.uiState.value.capturedStill)
     }
 
     // ─────────────────────────── Engine and screen plumbing ───────────────────────────

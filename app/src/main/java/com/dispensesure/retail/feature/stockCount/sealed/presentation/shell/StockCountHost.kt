@@ -24,16 +24,22 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.models.ReasonCaseSelection
+import com.dispensesure.retail.core.models.inventoryOptions
 import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.region.wording
 import com.dispensesure.retail.core.scanning.analyzer.FrameBarcodeAnalyzer
 import com.dispensesure.retail.core.scanning.presentation.compose.AddNoteDialog
 import com.dispensesure.retail.core.tourguide.FtueController
+import com.dispensesure.retail.core.tourguide.INV_REASON_STEP_ID
 import com.dispensesure.retail.core.tourguide.TourActionTimeoutMs
+import com.dispensesure.retail.core.tourguide.TourDialogHost
 import com.dispensesure.retail.core.tourguide.TourGuideOverlay
+import com.dispensesure.retail.core.tourguide.tourTarget
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.CommonDialog
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.showToast
 import com.dispensesure.retail.core.utils.common.navigateBackToDashboard
+import com.dispensesure.retail.core.utils.compose.ReasonCaseDialogContent
 import com.dispensesure.retail.core.utils.logger.AppLogger
 import com.dispensesure.retail.core.utils.permission.rememberPermissionState
 import com.dispensesure.retail.feature.expiry.presentation.compose.ExpiryWarningDialog
@@ -255,8 +261,9 @@ fun StockCountHost(
     val demoDrugName = stringResource(R.string.tour_demo_drug_name)
     Box(modifier = Modifier.fillMaxSize()) {
         scope.content()
-        // s_note is drawn by the Add Note dialog's own window (TourDialogHost).
-        if (FtueController.state.currentStep?.id != "s_note") TourGuideOverlay(
+        // s_note and s_reason are drawn by their dialog's own window (TourDialogHost).
+        val tourStepId = FtueController.state.currentStep?.id
+        if (tourStepId != "s_note" && tourStepId != INV_REASON_STEP_ID) TourGuideOverlay(
             state = FtueController.state,
             modifier = Modifier.fillMaxSize(),
             onNext = {
@@ -289,6 +296,26 @@ fun StockCountHost(
             onReject = stockCountViewModel::onExpiryReject,
             onProceed = stockCountViewModel::onExpiryProceed,
         )
+    }
+
+    // Tour: the loose count screen is never opened, so a demo of its popup is drawn here; Next closes it.
+    if (FtueController.state.isActive && FtueController.state.currentStep?.id == INV_REASON_STEP_ID) {
+        var demoSelection by remember {
+            mutableStateOf(ReasonCaseSelection(inventoryOptions(), gap = null, hasAllOk = true))
+        }
+        TourDialogHost(state = FtueController.state, onNext = {}) {
+            ReasonCaseDialogContent(
+                title = stringResource(R.string.reason_title_inventory),
+                message = stringResource(R.string.reason_message_inventory),
+                selection = demoSelection,
+                onToggle = { code -> demoSelection = demoSelection.toggle(code) },
+                onQuantity = { code, quantity -> demoSelection = demoSelection.setQuantity(code, quantity) },
+                onCancel = {},
+                onConfirm = {},
+                onAllOk = { demoSelection = demoSelection.toggleAllOk() },
+                buttonsModifier = Modifier.tourTarget(FtueController.state, "reason_dialog_actions"),
+            )
+        }
     }
 
     if (showNoteDialog) {

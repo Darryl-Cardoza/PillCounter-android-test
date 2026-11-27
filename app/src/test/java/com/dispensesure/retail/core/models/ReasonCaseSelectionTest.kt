@@ -76,4 +76,57 @@ class ReasonCaseSelectionTest {
     fun `Overfill needs evidence`() {
         assertTrue(surplus(2).toggle("BCP_OVERFILL").needsEvidence)
     }
+
+    private fun open() = ReasonCaseSelection(inventoryOptions(), gap = null, hasAllOk = true)
+
+    @Test
+    fun `open mode proceeds with any ticked reason`() {
+        assertTrue(open().toggle("INV_MISSING").canProceed)
+    }
+
+    @Test
+    fun `open mode max quantity is 9999`() {
+        assertEquals(9_999, open().toggle("INV_BROKEN").maxQuantity("INV_BROKEN"))
+        val s = open().toggle("INV_BROKEN").setQuantity("INV_BROKEN", 50_000)
+        assertEquals(9_999, s.quantity("INV_BROKEN"))
+    }
+
+    @Test
+    fun `all ok proceeds with no entries`() {
+        val s = open().toggleAllOk()
+        assertTrue(s.allOkSelected)
+        assertTrue(s.canProceed)
+        assertTrue(s.entries.isEmpty())
+    }
+
+    @Test
+    fun `ticking a reason clears all ok`() {
+        val s = open().toggleAllOk().toggle("INV_MISSING")
+        assertFalse(s.allOkSelected)
+        assertTrue(s.isSelected("INV_MISSING"))
+    }
+
+    @Test
+    fun `ticking all ok clears the reasons`() {
+        val s = open().toggle("INV_MISSING").toggle("INV_BROKEN").toggleAllOk()
+        assertTrue(s.entries.isEmpty())
+        assertTrue(s.allOkSelected)
+    }
+
+    @Test
+    fun `unticking all ok leaves nothing selected and cannot proceed`() {
+        val s = open().toggleAllOk().toggleAllOk()
+        assertFalse(s.allOkSelected)
+        assertFalse(s.canProceed)
+    }
+
+    @Test
+    fun `open mode with nothing ticked cannot proceed`() {
+        assertFalse(open().canProceed)
+    }
+
+    @Test
+    fun `needsEvidence is false for all ok`() {
+        assertFalse(open().toggleAllOk().needsEvidence)
+    }
 }

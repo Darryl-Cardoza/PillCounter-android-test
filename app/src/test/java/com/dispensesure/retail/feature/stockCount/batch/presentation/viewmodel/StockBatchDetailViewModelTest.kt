@@ -2,6 +2,8 @@ package com.dispensesure.retail.feature.stockCount.batch.presentation.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.dao.StockBatchDao
@@ -92,8 +94,12 @@ class StockBatchDetailViewModelTest {
         expiry: String? = "2030-01",
         bottleQty: Int? = 0,
         looseQty: Int? = 0,
-        packageQty: Int? = 1
-    ) = StockBottleInfoDto(txnId, drugId, drugName, ndc, lotNo, expiry, bottleQty, looseQty, packageQty)
+        packageQty: Int? = 1,
+        reasonCasesJson: String? = null
+    ) = StockBottleInfoDto(
+        txnId, drugId, drugName, ndc, lotNo, expiry, bottleQty, looseQty, packageQty,
+        reasonCasesJson = reasonCasesJson,
+    )
 
     // ────────────────────────────── init block ──────────────────────────────
 
@@ -287,6 +293,57 @@ class StockBatchDetailViewModelTest {
         advanceUntilIdle()
 
         assertTrue(vm.invokeGroupAndMap(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `conditions sum quantities per code across lines`() = runTest(testDispatcher) {
+        val vm = createViewModel(batchId = 1L)
+        advanceUntilIdle()
+        val first = ReasonCaseCodec.encode(listOf(ReasonCaseEntry("INV_BROKEN", 2), ReasonCaseEntry("INV_MISSING", 1)))
+        val second = ReasonCaseCodec.encode(listOf(ReasonCaseEntry("INV_BROKEN", 3), ReasonCaseEntry("INV_CONTAMINATED", 4)))
+
+        val group = vm.invokeGroupAndMap(
+            listOf(
+                txn(txnId = 1, lotNo = "L1", looseQty = 10, reasonCasesJson = first),
+                txn(txnId = 2, lotNo = "L2", looseQty = 10, reasonCasesJson = second),
+            )
+        ).single()
+
+        // Order is Missing, Broken, Contaminated whatever the lines held.
+        assertEquals(
+            listOf(
+                ReasonCaseEntry("INV_MISSING", 1),
+                ReasonCaseEntry("INV_BROKEN", 5),
+                ReasonCaseEntry("INV_CONTAMINATED", 4),
+            ),
+            group.conditions,
+        )
+    }
+
+    @Test
+    fun `no reasons gives an empty conditions list`() = runTest(testDispatcher) {
+        val vm = createViewModel(batchId = 1L)
+        advanceUntilIdle()
+
+        val group = vm.invokeGroupAndMap(listOf(txn(txnId = 1, looseQty = 10))).single()
+
+        assertTrue(group.conditions.isEmpty())
+    }
+
+    @Test
+    fun `bad json is ignored`() = runTest(testDispatcher) {
+        val vm = createViewModel(batchId = 1L)
+        advanceUntilIdle()
+        val good = ReasonCaseCodec.encode(listOf(ReasonCaseEntry("INV_BROKEN", 2)))
+
+        val group = vm.invokeGroupAndMap(
+            listOf(
+                txn(txnId = 1, lotNo = "L1", looseQty = 10, reasonCasesJson = "not json"),
+                txn(txnId = 2, lotNo = "L2", looseQty = 10, reasonCasesJson = good),
+            )
+        ).single()
+
+        assertEquals(listOf(ReasonCaseEntry("INV_BROKEN", 2)), group.conditions)
     }
 
     // ────────────────────────────── deleteBatch ──────────────────────────────

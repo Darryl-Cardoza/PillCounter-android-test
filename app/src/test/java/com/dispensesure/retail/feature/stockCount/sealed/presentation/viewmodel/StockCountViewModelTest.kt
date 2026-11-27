@@ -11,6 +11,8 @@ import com.dispensesure.retail.core.audit.model.BottleCounted
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.room.dao.DrugMasterDao
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.StockBottleInfoDao
@@ -35,6 +37,7 @@ import com.dispensesure.retail.feature.expiry.domain.ExpiryGate
 import com.dispensesure.retail.feature.expiry.domain.ExpiryReason
 import com.dispensesure.retail.feature.hl7.core.Hl7EventHandler
 import com.dispensesure.retail.feature.hl7.data.repository.StockHl7Repository
+import com.dispensesure.retail.feature.stockCount.sealed.domain.model.EditBatchRow
 import com.dispensesure.retail.feature.stockCount.sealed.domain.model.RecentBatchRow
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -50,6 +53,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -61,7 +65,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -1115,6 +1121,79 @@ class StockCountViewModelTest {
         coVerify { stockBottleInfoDao.delete(1L) }
         coVerify(exactly = 0) { stockBottleInfoDao.update(any()) }
         job.cancel()
+    }
+
+    @get:Rule
+    val photoFolder = TemporaryFolder()
+
+    @Test
+    fun `deleting an empty sealed line also removes its reason and controlled photos`() = runTest(testDispatcher) {
+        val reasonPhoto = photoFolder.newFile("reason_evidence_1.jpg")
+        val controlledPhoto = photoFolder.newFile("controlled_1.jpg")
+        stubSealedLineWithOpenPills(
+            bottleLine(bottleId = 1L, bottleQty = 1).copy(
+                reasonCasesJson = ReasonCaseCodec.encode(listOf(ReasonCaseEntry("INV_BROKEN", 2)), reasonPhoto.absolutePath),
+                controlledImagePaths = listOf(controlledPhoto.absolutePath),
+            )
+        )
+
+        val vm = createViewModel(batchId = 7L)
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+        vm.decrement()
+        advanceUntilIdle()
+
+        assertFalse(reasonPhoto.exists())
+        assertFalse(controlledPhoto.exists())
+        job.cancel()
+    }
+
+    private fun TestScope.activeNdcWithPhotoLine(reasonPhoto: java.io.File, controlledPhoto: java.io.File): StockCountViewModel {
+        stubSealedLineWithOpenPills(bottleLine(bottleId = 1L, bottleQty = 1))
+        coEvery { stockBottleInfoDao.getByBatchId(7L) } returns listOf(
+            StockBottleInfoDto(
+                bottleId = 5L, drugId = 10L, drugName = "Aspirin", ndc = "00093-0058", lotNo = "LOT1", expiry = null,
+                bottleQty = 1, looseQty = 0, packageQty = 100,
+                imagePaths = listOf(controlledPhoto.absolutePath),
+                reasonCasesJson = ReasonCaseCodec.encode(listOf(ReasonCaseEntry("INV_BROKEN", 2)), reasonPhoto.absolutePath),
+            )
+        )
+        coEvery { stockBottleInfoDao.getById(5L) } returns bottleLine(bottleId = 5L, bottleQty = 1)
+        val vm = createViewModel(batchId = 7L)
+        backgroundScope.launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+        vm.onBarcodeDetected("raw")
+        advanceUntilIdle()
+        return vm
+    }
+
+    @Test
+    fun `batch edit removing a line also removes its reason and controlled photos`() = runTest(testDispatcher) {
+        val reasonPhoto = photoFolder.newFile("reason_evidence_2.jpg")
+        val controlledPhoto = photoFolder.newFile("controlled_2.jpg")
+        val vm = activeNdcWithPhotoLine(reasonPhoto, controlledPhoto)
+
+        vm.saveEditDetails(emptyList(), emptyList())
+        advanceUntilIdle()
+
+        assertFalse(reasonPhoto.exists())
+        assertFalse(controlledPhoto.exists())
+    }
+
+    @Test
+    fun `batch edit setting a line to zero also removes its reason and controlled photos`() = runTest(testDispatcher) {
+        val reasonPhoto = photoFolder.newFile("reason_evidence_3.jpg")
+        val controlledPhoto = photoFolder.newFile("controlled_3.jpg")
+        val vm = activeNdcWithPhotoLine(reasonPhoto, controlledPhoto)
+
+        vm.saveEditDetails(listOf(EditBatchRow(5L, "LOT1", "01-15-2030", 0)), emptyList())
+        advanceUntilIdle()
+
+        assertFalse(reasonPhoto.exists())
+        assertFalse(controlledPhoto.exists())
     }
 
     @Test

@@ -68,4 +68,7 @@ data class StockBottleInfoEntity(
     val updatedAt: Long = System.currentTimeMillis(),
 
     val controlledImagePaths: List<String>? = null,
+
+    /** Open-bottle condition reasons plus the evidence photo, as JSON. Null when nothing was found. */
+    val reasonCasesJson: String? = null,
 )

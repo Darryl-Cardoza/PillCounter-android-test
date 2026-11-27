@@ -399,7 +399,7 @@ fun DispenseFlowScreen(
                 val label = selection.options.first { it.code == entry.code }.labelRes
                 stringResource(R.string.reason_photo_part_format, entry.quantity, stringResource(label))
             }
-            stringResource(R.string.reason_photograph_format, selection.gap, parts.joinToString(", "))
+            stringResource(R.string.reason_photograph_format, selection.gap ?: 0, parts.joinToString(", "))
         }
 
     // One snapshot for the count panel, the camera overlay and View All.

@@ -93,6 +93,17 @@ data class LooseCountSaved(
     @SerialName("batch_id") val batchId: Long
 ) : AuditLogEvent()
 
+/** One open-bottle condition found on a loose count. Codes and quantities only, never text. */
+@Serializable
+@SerialName("INVENTORY_CASE_RECORDED")
+data class InventoryCaseRecorded(
+    @SerialName("batch_id") val batchId: Long,
+    @SerialName("bottle_id") val bottleId: Long,
+    @SerialName("reason_code") val reasonCode: String,
+    val quantity: Int,
+    @SerialName("evidence_count") val evidenceCount: Int
+) : AuditLogEvent()
+
 /** The note itself is never recorded, only its length; 0 means no note. */
 @Serializable
 @SerialName("BATCH_COMPLETED")

@@ -1,5 +1,6 @@
 package com.dispensesure.retail.feature.stockCount.data
 
+import android.graphics.Bitmap
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.dispensesure.retail.core.analytics.collect.CountDurationTracker
@@ -7,6 +8,8 @@ import com.dispensesure.retail.core.events.DomainEvent
 import com.dispensesure.retail.core.events.DomainEventBus
 import com.dispensesure.retail.core.faceAuth.data.OperatorName
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.AppDatabase
@@ -16,9 +19,13 @@ import com.dispensesure.retail.core.room.models.StockBottleInfoEntity
 import com.dispensesure.retail.core.room.models.StockTxnEntity
 import com.dispensesure.retail.core.room.models.enums.BatchStatus
 import com.dispensesure.retail.core.room.models.enums.CountStatus
+import com.dispensesure.retail.core.utils.common.HelperFunctions
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import io.mockk.verify
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -71,11 +78,13 @@ class StockCountRepositoryTest {
             regionProvider = regionProvider,
             domainEventBus = mockk(relaxed = true),
             durationTracker = CountDurationTracker { 0L },
+            context = ApplicationProvider.getApplicationContext(),
         )
     }
 
     @After
     fun tearDown() {
+        unmockkObject(HelperFunctions)
         db.close()
     }
 
@@ -111,6 +120,7 @@ class StockCountRepositoryTest {
             regionProvider = regionProvider,
             domainEventBus = bus,
             durationTracker = CountDurationTracker { 0L },
+            context = ApplicationProvider.getApplicationContext(),
         )
 
         repo.commitLooseCount(
@@ -142,6 +152,16 @@ class StockCountRepositoryTest {
         drugId: Long = 100L,
         loosePills: Int = 12,
         controlledImagePaths: List<String>? = null,
+    ) = commitResult(batchId, bucketId, drugId, loosePills, controlledImagePaths).batchId
+
+    private suspend fun commitResult(
+        batchId: Long = 0L,
+        bucketId: String? = "B2",
+        drugId: Long = 100L,
+        loosePills: Int = 12,
+        controlledImagePaths: List<String>? = null,
+        reasonCases: List<ReasonCaseEntry> = emptyList(),
+        evidencePath: String? = null,
     ) = repository.commitLooseCount(
         batchId = batchId,
         bucketId = bucketId,
@@ -151,6 +171,8 @@ class StockCountRepositoryTest {
         serialNumber = "S1",
         loosePills = loosePills,
         controlledImagePaths = controlledImagePaths,
+        reasonCases = reasonCases,
+        evidencePath = evidencePath,
     )
 
     // ───────────────────────── commitLooseCount ─────────────────────────
@@ -293,5 +315,61 @@ class StockCountRepositoryTest {
         repository.deletePhotos(listOf("${temporaryFolder.root.absolutePath}/missing.jpg", countPhoto.absolutePath))
 
         assertFalse(countPhoto.exists())
+    }
+
+    @Test
+    fun `a count with reasons stores the json with the photo path on the new line`() = runTest {
+        seedDrugs()
+        val cases = listOf(ReasonCaseEntry("INV_MISSING", 2), ReasonCaseEntry("INV_BROKEN", 1))
+
+        val result = commitResult(reasonCases = cases, evidencePath = "/photos/e.jpg")
+
+        val line = db.stockBottleInfoDao().getById(result.bottleId)!!
+        assertEquals(cases, ReasonCaseCodec.decode(line.reasonCasesJson))
+        assertEquals("/photos/e.jpg", ReasonCaseCodec.decodeEvidencePath(line.reasonCasesJson))
+        assertEquals(12, line.looseQty)
+    }
+
+    @Test
+    fun `a count with no reasons stores null`() = runTest {
+        seedDrugs()
+
+        val result = commitResult()
+
+        assertNull(db.stockBottleInfoDao().getById(result.bottleId)!!.reasonCasesJson)
+    }
+
+    @Test
+    fun `the result carries the batch and the new bottle id`() = runTest {
+        seedDrugs()
+
+        val result = commitResult()
+
+        val line = db.stockBottleInfoDao().getById(result.bottleId)!!
+        assertEquals(result.batchId, line.batchId)
+    }
+
+    @Test
+    fun `saveEvidencePhoto returns a path whose file exists`() = runTest {
+        val photo = temporaryFolder.newFile("evidence.jpg")
+        mockkObject(HelperFunctions)
+        every { HelperFunctions.saveBitmapToFile(any(), any(), any(), any(), any()) } returns photo.absolutePath
+        val still: Bitmap = mockk(relaxed = true)
+
+        val path = repository.saveEvidencePhoto(still, grayscale = true)
+
+        assertEquals(photo.absolutePath, path)
+        assertTrue(java.io.File(path).exists())
+        verify { HelperFunctions.saveBitmapToFile(any(), still, any(), "transaction_details", true) }
+    }
+
+    @Test
+    fun `a failed photo write throws`() = runTest {
+        mockkObject(HelperFunctions)
+        every { HelperFunctions.saveBitmapToFile(any(), any(), any(), any(), any()) } throws java.io.IOException("disk full")
+
+        val failure = runCatching { repository.saveEvidencePhoto(mockk(relaxed = true), grayscale = false) }.exceptionOrNull()
+
+        assertTrue(failure is java.io.IOException)
     }
 }

@@ -7,6 +7,9 @@ import org.rite.hl7.builder.ZdsDirection
 /** The ZDS reason-case rows sent with a dispense, in the same layout iOS sends. */
 object ReasonCaseWireFormat {
 
+    // ZDS context for an open-bottle condition: the same literal iOS sends.
+    const val INVENTORY_CONTEXT = "INVENTORY"
+
     /**
      * One row per entry: `context^txnId^code^quantity^image^^^direction`. The direction comes from
      * the first entry's code (`BCS_` is a shortfall, `BCP_` a surplus). [evidenceFile] is the photo's file name.
@@ -17,6 +20,24 @@ object ReasonCaseWireFormat {
         val image = evidenceFile?.let { "/images/$it" }.orEmpty()
         return entries.map { entry ->
             listOf(ZdsContextType.BACK_COUNT, txnId, entry.code, entry.quantity.toString(), image, "", "", direction)
+                .joinToString("^")
+        }
+    }
+
+    /**
+     * One row per entry: `context^bottleId^code^quantity^image^ndc^lot^`. The direction is always
+     * empty. [evidenceFile] is the photo's file name.
+     */
+    fun inventory(
+        bottleId: String,
+        ndc: String,
+        lot: String,
+        entries: List<ReasonCaseEntry>,
+        evidenceFile: String?,
+    ): List<String> {
+        val image = evidenceFile?.let { "/images/$it" }.orEmpty()
+        return entries.map { entry ->
+            listOf(INVENTORY_CONTEXT, bottleId, entry.code, entry.quantity.toString(), image, ndc, lot, "")
                 .joinToString("^")
         }
     }
