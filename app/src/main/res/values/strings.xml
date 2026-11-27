@@ -381,11 +381,10 @@
     <string name="maintenance_text">The counter is at the pharmacist\'s desk for a quick check-up. Back soon\nwith accurate counts!</string>
     <string name="update_version_text">Your current version has expired - time to get a fresh prescription. Update now for \nthe right dose of features!</string>
 
-    <string name="type_here">Type here...</string>
-    <string name="save_history_confirmation">Are you sure you want to keep history for</string>>
+    <string name="save_history_confirmation">Are you sure you want to keep history for</string>
     <string name="save_history_note">Note: Data older than this period will be permanently deleted.</string>
     <string name="confirm_logout_title">Confirm Logout</string>
-    <string name="confirm_logout_text">Are you sure you want to logout?</string>>
+    <string name="confirm_logout_text">Are you sure you want to logout?</string>
 
     <string name="add_button_wait">Please wait a moment before adding again.</string>
     <string name="add_zero_detected">Cannot add — no pills detected.</string>

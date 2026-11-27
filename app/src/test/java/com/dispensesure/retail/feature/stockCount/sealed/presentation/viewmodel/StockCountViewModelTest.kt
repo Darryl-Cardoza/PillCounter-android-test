@@ -1533,23 +1533,6 @@ class StockCountViewModelTest {
     // ─────────────────────────  end count  ─────────────────────────
 
     @Test
-    fun `requestEndCount shows dialog`() = runTest(testDispatcher) {
-        val vm = createViewModel(batchId = 7L)
-        advanceUntilIdle()
-        vm.requestEndCount()
-        assertTrue(vm.showEndCountDialog.value)
-    }
-
-    @Test
-    fun `dismissEndCount hides dialog`() = runTest(testDispatcher) {
-        val vm = createViewModel(batchId = 7L)
-        advanceUntilIdle()
-        vm.requestEndCount()
-        vm.dismissEndCount()
-        assertFalse(vm.showEndCountDialog.value)
-    }
-
-    @Test
     fun `confirmEndCount no committed ndc does nothing but ends batch`() = runTest(testDispatcher) {
         val vm = createViewModel(batchId = 7L)
         val job = launch { vm.uiState.collect {} }
@@ -1560,7 +1543,6 @@ class StockCountViewModelTest {
 
         coVerify(exactly = 0) { stockBatchDao.markAsCompleted(any(), any()) }
         assertTrue(vm.batchEnded.value)
-        assertFalse(vm.showEndCountDialog.value)
         job.cancel()
     }
 
@@ -1619,7 +1601,6 @@ class StockCountViewModelTest {
         advanceUntilIdle()
 
         assertTrue(vm.batchEnded.value)
-        assertFalse(vm.showEndCountDialog.value)
         job.cancel()
     }
 

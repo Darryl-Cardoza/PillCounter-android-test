@@ -258,7 +258,6 @@
     <string name="maintenance_text">El contador está en el mostrador del farmacéutico para una rápida revisión. ¡Volveremos pronto\ncon conteos precisos!</string>
     <string name="update_version_text">Tu versión actual ha expirado - es hora de obtener una nueva receta. ¡Actualiza ahora para \nla dosis correcta de funciones!</string>
 
-    <string name="type_here">Escribe aquí...</string>
     <string name="save_history_confirmation">¿Está seguro de que desea conservar el historial por</string>
     <string name="save_history_note">Nota: Los datos anteriores a este período se eliminarán permanentemente.</string>
     <string name="confirm_logout_title">Confirmar cierre de sesión</string>

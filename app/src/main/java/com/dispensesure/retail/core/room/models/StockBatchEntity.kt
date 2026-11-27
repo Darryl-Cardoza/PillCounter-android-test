@@ -18,7 +18,7 @@ import com.dispensesure.retail.core.room.models.enums.BatchStatus
  * @property endDateTime Timestamp when the batch was completed (epoch millis). Null if still in progress.
  * @property status Current status of the batch (INPROGRESS or COMPLETED).
  * @property isDeleted Soft-delete flag. Defaults to false.
- * @property note Optional free-form note or description for the batch.
+ * @property note Only present on old records; no longer entered.
  * @property bucketId Optional reference to a container/bucket ID associated with this batch.
  * @property region Region the batch belongs to.
  * @property updatedAt Last real change (epoch millis). Not touched by sync bookkeeping.

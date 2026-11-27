@@ -176,10 +176,6 @@ class StockCountViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<LocalizedError?>(null)
     val errorMessage: StateFlow<LocalizedError?> = _errorMessage.asStateFlow()
 
-    /** END COUNT confirmation dialog visibility. */
-    private val _showEndCountDialog = MutableStateFlow(false)
-    val showEndCountDialog: StateFlow<Boolean> = _showEndCountDialog.asStateFlow()
-
     /**
      * Backing state for the "Edit Details" panel. Non-null while the panel is
      * open; holds the active drug's sealed-bottle and open-pill rows aggregated
@@ -1148,14 +1144,6 @@ class StockCountViewModel @Inject constructor(
 
     /* ─────────────────────────  End count  ───────────────────────── */
 
-    fun requestEndCount() {
-        _showEndCountDialog.value = true
-    }
-
-    fun dismissEndCount() {
-        _showEndCountDialog.value = false
-    }
-
     fun confirmEndCount() {
         FtueController.track(viewModelScope.launch {
             try {
@@ -1190,7 +1178,6 @@ class StockCountViewModel @Inject constructor(
             } catch (e: Exception) {
                 logger.e("confirmEndCount failed", e, event = LogEvent.INVENTORY_COUNT_FAILED)
             } finally {
-                _showEndCountDialog.value = false
                 _batchEnded.value = true
             }
         })

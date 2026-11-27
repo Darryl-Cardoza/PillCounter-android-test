@@ -20,7 +20,7 @@ import com.dispensesure.retail.core.room.models.enums.TxnPriority
  * @property drugId       FK to [DrugMasterEntity.drugId]. Null if the drug is deleted (type must match parent: Long?).
  * @property targetCount  Expected/target count for reconciliation.
  * @property status       Transaction status (requires a TypeConverter).
- * @property note              Free-form note for the transaction.
+ * @property note              Only present on old records; no longer entered.
  * @property isSubstitute      Whether a substitute drug was used.
  * @property rxNo              Prescription number.
  * @property refillNo          Refill number or code.

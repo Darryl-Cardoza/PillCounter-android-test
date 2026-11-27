@@ -258,7 +258,6 @@
     <string name="maintenance_text">Le compteur est au comptoir du pharmacien pour une vérification rapide. De retour bientôt\navec des comptages précis !</string>
     <string name="update_version_text">Votre version actuelle a expiré - il est temps d\'obtenir une nouvelle ordonnance. Mettez à jour maintenant pour \nla bonne dose de fonctionnalités !</string>
 
-    <string name="type_here">Écrivez ici...</string>
     <string name="save_history_confirmation">Êtes-vous sûr de vouloir conserver l\'historique pendant</string>
     <string name="save_history_note">Remarque : Les données antérieures à cette période seront définitivement supprimées.</string>
     <string name="confirm_logout_title">Confirmer la déconnexion</string>
