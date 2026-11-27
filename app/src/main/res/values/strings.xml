@@ -435,6 +435,8 @@
     <string name="reason_select_format">%1$d pills to account for. Select what applies.</string>
     <string name="reason_total_format">Total %1$d of %2$d</string>
     <string name="reason_photograph_format">Take one photo showing all %1$d pills — %2$s</string>
+    <string name="reason_photo_part_format">%1$d %2$s</string>
+    <string name="reason_line_format">%1$s x %2$d</string>
     <string name="reason_bc_missing">Missing</string>
     <string name="reason_bc_contaminated">Contaminated</string>
     <string name="reason_bc_broken">Broken</string>
@@ -448,7 +450,7 @@
     <string name="history_reason_photo_title">Reason Photo</string>
     <string name="history_reason_title">Reason</string>
     <string name="tour_title_reason">Say why the count missed</string>
-    <string name="tour_desc_reason">On a controlled drug, a count mismatch needs a reason. Pick what applies and how many pills each one covers.</string>
+    <string name="tour_desc_reason">A count mismatch needs a reason. Pick what applies and how many pills each one covers.</string>
     <string name="history_requested_count">Requested: %1$d</string>
     <string name="history_short_fill_reason">Reason: %1$s</string>
 

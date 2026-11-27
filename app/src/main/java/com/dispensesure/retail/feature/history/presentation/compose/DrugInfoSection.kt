@@ -309,7 +309,10 @@ private fun TabletDrugInfoLeftContent(
     // Only back counts that needed reasons have this card.
     val context = LocalContext.current
     val reasonLines = remember(reasonCasesJson) {
-        reasonCaseLines(reasonCasesJson) { code -> reasonLabelRes(code)?.let(context::getString) ?: code }
+        reasonCaseLines(
+            reasonCasesJson,
+            { code -> reasonLabelRes(code)?.let(context::getString) ?: code },
+        ) { label, qty -> context.getString(R.string.reason_line_format, label, qty) }
     }
     if (reasonLines.isNotEmpty()) {
         SectionBox(

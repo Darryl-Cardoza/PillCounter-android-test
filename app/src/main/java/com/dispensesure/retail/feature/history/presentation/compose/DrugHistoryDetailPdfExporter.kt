@@ -224,9 +224,10 @@ class DrugHistoryDetailPdfExporter(private val context: Context) {
             }
 
             ctx.y = drawNotesCard(ctx, txn.note ?: "")
-            val reasonLines = reasonCaseLines(txn.reasonCasesJson) { code ->
-                reasonLabelRes(code)?.let(context::getString) ?: code
-            }
+            val reasonLines = reasonCaseLines(
+                txn.reasonCasesJson,
+                { code -> reasonLabelRes(code)?.let(context::getString) ?: code },
+            ) { label, qty -> context.getString(R.string.reason_line_format, label, qty) }
             if (reasonLines.isNotEmpty()) {
                 ctx.y += 10f
                 ctx.y = drawReasonCard(ctx, reasonLines)

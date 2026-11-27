@@ -26,6 +26,8 @@ import com.dispensesure.retail.core.audit.model.CertPinChoice
 import com.dispensesure.retail.core.region.LocalRegion
 import com.dispensesure.retail.core.tourguide.BUCKET_STEP_ID
 import com.dispensesure.retail.core.tourguide.FtueController
+import com.dispensesure.retail.core.tourguide.NOTE_STEP_ID
+import com.dispensesure.retail.core.tourguide.REASON_STEP_ID
 import com.dispensesure.retail.core.tourguide.TourGuideOverlay
 import com.dispensesure.retail.core.tourguide.TourDialogHost
 import com.dispensesure.retail.core.tourguide.TourSection
@@ -87,7 +89,7 @@ fun DashboardScreen(
     // there is nothing to show here, so move past the step.
     LaunchedEffect(tourState.isActive, tourState.currentStep?.id) {
         val id = tourState.currentStep?.id
-        if (tourState.isActive && (id == "d_note" || id == "d_reason" || id == "s_note")) tourState.advanceIfCurrent(id)
+        if (tourState.isActive && (id == NOTE_STEP_ID || id == REASON_STEP_ID || id == "s_note")) tourState.advanceIfCurrent(id)
     }
     // Read each composition, not remembered: right after login this can still be 0, and a
     // stale 0 would mark (and look up) the wrong user's flag. 0 means no user yet.

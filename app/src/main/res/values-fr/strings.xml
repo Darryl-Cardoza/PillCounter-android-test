@@ -309,6 +309,8 @@
     <string name="reason_select_format">%1$d comprimés à justifier. Sélectionnez ce qui s\'applique.</string>
     <string name="reason_total_format">Total %1$d sur %2$d</string>
     <string name="reason_photograph_format">Prenez une photo montrant les %1$d comprimés — %2$s</string>
+    <string name="reason_photo_part_format">%1$d %2$s</string>
+    <string name="reason_line_format">%1$s x %2$d</string>
     <string name="reason_bc_missing">Manquants</string>
     <string name="reason_bc_contaminated">Contaminés</string>
     <string name="reason_bc_broken">Cassés</string>
@@ -322,7 +324,7 @@
     <string name="history_reason_photo_title">Photo du motif</string>
     <string name="history_reason_title">Motif</string>
     <string name="tour_title_reason">Indiquez pourquoi le comptage ne correspond pas</string>
-    <string name="tour_desc_reason">Pour un médicament contrôlé, un écart de comptage exige un motif. Choisissez ce qui s\'applique et combien de comprimés chacun couvre.</string>
+    <string name="tour_desc_reason">Un écart de comptage exige un motif. Choisissez ce qui s\'applique et combien de comprimés chacun couvre.</string>
     <string name="history_requested_count">Demandé : %1$d</string>
     <string name="history_short_fill_reason">Motif : %1$s</string>
 

@@ -309,6 +309,8 @@
     <string name="reason_select_format">%1$d pastillas por justificar. Seleccione lo que corresponda.</string>
     <string name="reason_total_format">Total %1$d de %2$d</string>
     <string name="reason_photograph_format">Tome una foto que muestre las %1$d pastillas — %2$s</string>
+    <string name="reason_photo_part_format">%1$d %2$s</string>
+    <string name="reason_line_format">%1$s x %2$d</string>
     <string name="reason_bc_missing">Faltantes</string>
     <string name="reason_bc_contaminated">Contaminadas</string>
     <string name="reason_bc_broken">Rotas</string>
@@ -322,7 +324,7 @@
     <string name="history_reason_photo_title">Foto del motivo</string>
     <string name="history_reason_title">Motivo</string>
     <string name="tour_title_reason">Indique por qué no coincidió el conteo</string>
-    <string name="tour_desc_reason">En un medicamento controlado, una diferencia de conteo requiere un motivo. Elija lo que corresponda y cuántas pastillas cubre cada uno.</string>
+    <string name="tour_desc_reason">Una diferencia de conteo requiere un motivo. Elija lo que corresponda y cuántas pastillas cubre cada uno.</string>
     <string name="history_requested_count">Solicitado: %1$d</string>
     <string name="history_short_fill_reason">Motivo: %1$s</string>
 
