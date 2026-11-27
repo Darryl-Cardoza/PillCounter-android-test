@@ -4,6 +4,7 @@ import com.dispensesure.retail.R
 import com.dispensesure.retail.core.models.DispenseShortFillReason
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.region.Region
+import com.dispensesure.retail.core.room.models.DrugMasterEntity
 import com.dispensesure.retail.core.scanning.domain.model.TxnDetail
 import com.dispensesure.retail.core.scanning.engine.isPausedForTest
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountAction
@@ -35,10 +36,55 @@ class DispenseCountViewModelShortFillTest : DispenseCountViewModelTestBase() {
         every { preferenceHelper.getControlDrugTypes(Region.US) } returns setOf("CII")
     }
 
+    // The steps and the popup rule read the stocked drug; the order's own type can differ on a substitute.
+    private fun TestScope.startCountingDrug(drugType: String, orderType: String = drugType) {
+        coEvery { dispenseCountRepository.loadDrug(any()) } returns DrugMasterEntity(
+            drugId = 1L, ndc = "NDC1", drugName = "Drug", drugType = drugType
+        )
+        startCounting(dispenseTxn(targetCount = 30).copy(drugType = orderType))
+    }
+
+    @Test
+    fun `a substitute that is controlled is asked for a reason even when the order is not`() = runTest {
+        controlled()
+        startCountingDrug(drugType = "CII", orderType = "REGULAR")
+        setState {
+            it.copy(
+                steps = countSteps,
+                currentStep = StepState.CONTAINER_INITIATE,
+                stepCounts = counted(20, StepState.CONTAINER_INITIATE),
+            )
+        }
+
+        viewModel.onAction(DispenseCountAction.DoneTapped)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showShortFillDialog)
+    }
+
+    @Test
+    fun `a substitute that is not controlled goes straight on even when the order is controlled`() = runTest {
+        controlled()
+        startCountingDrug(drugType = "REGULAR", orderType = "CII")
+        setState {
+            it.copy(
+                steps = countSteps,
+                currentStep = StepState.CONTAINER_INITIATE,
+                stepCounts = counted(20, StepState.CONTAINER_INITIATE),
+            )
+        }
+
+        viewModel.onAction(DispenseCountAction.DoneTapped)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showShortFillDialog)
+        assertEquals(StepState.TARGET_VERIFICATION, viewModel.uiState.value.currentStep)
+    }
+
     @Test
     fun `a controlled drug poured below the target is asked for a reason on Proceed`() = runTest {
         controlled()
-        startCounting(dispenseTxn(targetCount = 30).copy(drugType = "CII"))
+        startCountingDrug("CII")
         setState {
             it.copy(
                 steps = countSteps,
@@ -94,7 +140,7 @@ class DispenseCountViewModelShortFillTest : DispenseCountViewModelTestBase() {
     @Test
     fun `confirming a reason saves it, lowers the target and moves on`() = runTest {
         controlled()
-        startCounting(dispenseTxn(targetCount = 30).copy(drugType = "CII"))
+        startCountingDrug("CII")
         setState {
             it.copy(
                 steps = countSteps,
@@ -159,7 +205,7 @@ class DispenseCountViewModelShortFillTest : DispenseCountViewModelTestBase() {
 
     @Test
     fun `an OK that arrives with no popup open does nothing`() = runTest {
-        startCounting(dispenseTxn(targetCount = 30).copy(drugType = "CII"))
+        startCountingDrug("CII")
         setState {
             it.copy(
                 steps = countSteps,
@@ -178,7 +224,7 @@ class DispenseCountViewModelShortFillTest : DispenseCountViewModelTestBase() {
     @Test
     fun `cancelling the popup saves nothing and stays on the step`() = runTest {
         controlled()
-        startCounting(dispenseTxn(targetCount = 30).copy(drugType = "CII"))
+        startCountingDrug("CII")
         setState {
             it.copy(
                 steps = countSteps,
@@ -199,7 +245,7 @@ class DispenseCountViewModelShortFillTest : DispenseCountViewModelTestBase() {
     private fun TestScope.openPopupAtContainerInitiate() {
         controlled()
         // Counting starts with detection running, as the screen does.
-        startCounting(dispenseTxn(targetCount = 30).copy(drugType = "CII"))
+        startCountingDrug("CII")
         setState {
             it.copy(
                 steps = countSteps,

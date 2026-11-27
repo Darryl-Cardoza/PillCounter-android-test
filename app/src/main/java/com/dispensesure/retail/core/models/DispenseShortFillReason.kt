@@ -2,11 +2,12 @@ package com.dispensesure.retail.core.models
 
 import androidx.annotation.StringRes
 import com.dispensesure.retail.R
+import org.rite.hl7.builder.ZdsShortFillReason
 
 /** Why a dispense came up short of the ordered quantity. [code] is stored and sent over HL7. */
 enum class DispenseShortFillReason(val code: String) {
-    PARTIAL_FILL("DSF_PARTIAL"),
-    IOU("DSF_IOU"),
+    PARTIAL_FILL(ZdsShortFillReason.DSF_PARTIAL),
+    IOU(ZdsShortFillReason.DSF_IOU),
 }
 
 /** The reason a stored [code] stands for, or null for an unknown or empty code. */

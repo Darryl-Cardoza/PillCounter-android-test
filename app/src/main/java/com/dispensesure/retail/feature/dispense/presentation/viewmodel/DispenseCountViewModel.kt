@@ -106,6 +106,9 @@ class DispenseCountViewModel @Inject constructor(
     // The txn being counted, as last loaded. Null before counting starts and after a reset.
     private var loadedTxn: DispenseTxnDetail? = null
 
+    // The stocked drug's type the step list was built from; a substitute's type can differ from the order's.
+    private var stepsDrugType: String? = null
+
     // True while a Partial / IOU reason is being written; Proceed waits so it cannot ask again.
     private var isSavingShortFill = false
 
@@ -338,6 +341,7 @@ class DispenseCountViewModel @Inject constructor(
                 logger.d("Txn info loaded. Drug=${txnInfo?.drugName}, Target=${txnInfo?.targetCount}")
 
                 val drugInfo = dispenseCountRepository.loadDrug(txnInfo?.drugId)
+                stepsDrugType = drugInfo?.drugType
                 val steps = dispenseStepResolver.steps(isTxnLoaded = txnInfo != null, drugType = drugInfo?.drugType)
                 val resolvedStep = dispenseStepResolver.countingStartStep(
                     txnId = activeTxnId,
@@ -422,6 +426,7 @@ class DispenseCountViewModel @Inject constructor(
             try {
                 val txnInfo = dispenseCountRepository.loadTxn(activeTxnId)
                 val drugType = dispenseCountRepository.loadDrug(txnInfo?.drugId)?.drugType
+                stepsDrugType = drugType
                 val steps = dispenseStepResolver.steps(isTxnLoaded = txnInfo != null, drugType = drugType)
                 _uiState.update { it.copy(steps = steps) }
             } catch (e: CancellationException) {
@@ -549,7 +554,7 @@ class DispenseCountViewModel @Inject constructor(
             stepTarget = state.targetCount,
             orderTarget = effectiveTarget(),
             isTxnLoaded = loadedTxn != null,
-            isControlled = dispenseStepResolver.isControlled(loadedTxn?.drugType),
+            isControlled = dispenseStepResolver.isControlled(stepsDrugType),
             hasShortFillReason = !loadedTxn?.shortFillReason.isNullOrBlank(),
         )
         when (doneOutcome) {
@@ -1115,6 +1120,7 @@ class DispenseCountViewModel @Inject constructor(
         }
 
         keepLoadedTxn(null)
+        stepsDrugType = null
         engine.clearDetectedPills()
         _uiState.update {
             it.copy(

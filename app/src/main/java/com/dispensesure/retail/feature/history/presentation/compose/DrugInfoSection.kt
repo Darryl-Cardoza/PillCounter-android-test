@@ -312,9 +312,9 @@ private fun TabletDrugInfoRightContent(
     onImagePreview: (String) -> Unit,
     collapsible: Boolean = false,
 ) {
-    // Once a short-fill reason is saved the recount is measured against what was dispensed.
+    // Once a short-fill reason is saved the count and recount are measured against what was dispensed.
     val shortFill = shortFillReasonOf(shortFillReason)
-    val recountTarget = if (shortFill != null) dispensedCount else targetCount
+    val effectiveTarget = if (shortFill != null) dispensedCount else targetCount
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -356,7 +356,7 @@ private fun TabletDrugInfoRightContent(
             LandscapeCountSection(
                 title = stringResource(R.string.pill_count),
                 count = transactionDetails.sumForStep(StepState.TARGET_VERIFICATION),
-                targetCount = targetCount,
+                targetCount = effectiveTarget,
                 batches = transactionDetails.forStep(StepState.TARGET_VERIFICATION),
                 onBatchImageClick = onImagePreview,
                 collapsible = collapsible,
@@ -378,7 +378,7 @@ private fun TabletDrugInfoRightContent(
             LandscapeCountSection(
                 title = stringResource(R.string.pill_count),
                 count = transactionDetails.sumForStep(StepState.TARGET_VERIFICATION),
-                targetCount = targetCount,
+                targetCount = effectiveTarget,
                 batches = transactionDetails.forStep(StepState.TARGET_VERIFICATION),
                 onBatchImageClick = onImagePreview,
                 collapsible = collapsible,
@@ -389,7 +389,7 @@ private fun TabletDrugInfoRightContent(
             LandscapeCountSection(
                 title = stringResource(R.string.pill_recount),
                 count = transactionDetails.sumForStep(StepState.TARGET_REVERIFICATION),
-                targetCount = recountTarget,
+                targetCount = effectiveTarget,
                 batches = transactionDetails.forStep(StepState.TARGET_REVERIFICATION),
                 onBatchImageClick = onImagePreview,
                 collapsible = collapsible,
