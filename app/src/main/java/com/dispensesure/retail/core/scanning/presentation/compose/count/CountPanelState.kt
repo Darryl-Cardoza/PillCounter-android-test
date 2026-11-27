@@ -39,9 +39,12 @@ data class CountPanelState(
 
     // Stock count (open count) has no target count, so the centre circle never
     // reaches "All Done" — surface a Proceed button to finish the count instead.
+    // Dispense counting steps also show it, so a short count can reach the Partial / IOU popup.
     val showProceed: Boolean
         get() = stepType == StepState.CONTAINER_INITIATE ||
             stepType == StepState.CONTAINER_PENDING ||
+            stepType == StepState.TARGET_VERIFICATION ||
+            stepType == StepState.TARGET_REVERIFICATION ||
             isOpenCount
 
     // An open count labels the counting step "Scan Open Pills".

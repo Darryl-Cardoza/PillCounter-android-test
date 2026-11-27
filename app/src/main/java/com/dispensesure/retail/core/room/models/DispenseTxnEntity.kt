@@ -131,4 +131,9 @@ data class DispenseTxnEntity(
 
     val dosageStartDate: String? = null,
     val dosageEndDate: String? = null,
+
+    /** Pills actually dispensed on a short fill; null unless [shortFillReason] is set. */
+    val dispensedCount: Int? = null,
+    /** DispenseShortFillReason code (DSF_PARTIAL / DSF_IOU); null on a full fill. */
+    val shortFillReason: String? = null,
 )

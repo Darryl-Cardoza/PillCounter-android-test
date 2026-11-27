@@ -148,7 +148,8 @@ data class DispenseCompleted(
     @SerialName("txn_id") val txnId: Long,
     val status: String,
     val dispensed: Int,
-    val target: Int?
+    val target: Int?,
+    @SerialName("short_fill_reason") val shortFillReason: String? = null
 ) : AuditLogEvent()
 
 @Serializable

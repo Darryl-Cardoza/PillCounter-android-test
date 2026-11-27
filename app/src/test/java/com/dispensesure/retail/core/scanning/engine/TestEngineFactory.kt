@@ -47,6 +47,9 @@ fun PillCountingEngine.frameForTest(): Bitmap? = engineField("currentFrameBitmap
 fun PillCountingEngine.lastAddSignatureForTest(): String? =
     engineField("lastAddedScanSignature").get(this) as String?
 
+/** True while pill and tray detection is switched off. */
+fun PillCountingEngine.isPausedForTest(): Boolean = engineField("isPaused").get(this) as Boolean
+
 /** One analyzed frame with a single glove detection of [confidence]. */
 fun PillCountingEngine.feedGloveFrameForTest(confidence: Float) = processDetections(
     count = 0,

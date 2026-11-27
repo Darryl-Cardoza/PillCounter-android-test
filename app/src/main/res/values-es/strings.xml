@@ -302,6 +302,12 @@
     <string name="confirm_steps_completion">Confirmar finalización de pasos</string>
     <string name="the_counted_quantity_does_not_match_the_target_count">La cantidad contada no coincide con el conteo objetivo. ¿Desea continuar?</string>
     <string name="count_mismatch">Discrepancia en el conteo</string>
+    <string name="zero_count_cannot_proceed">No se puede completar con cero pastillas contadas</string>
+    <string name="short_fill_title">Motivo del Conteo Corto</string>
+    <string name="short_fill_partial">Surtido Parcial</string>
+    <string name="short_fill_iou">IOU — Sin Existencias</string>
+    <string name="history_requested_count">Solicitado: %1$d</string>
+    <string name="history_short_fill_reason">Motivo: %1$s</string>
 
     <!--    Bottle rescan during counting -->
     <string name="new_bottle_detected">Nuevo frasco detectado</string>
@@ -329,6 +335,7 @@
     <string name="sync_all">SINCRONIZAR TODO</string>
     <string name="no_unsynced_transactions">No hay transacciones sin sincronizar</string>
     <string name="pills_count_should_be_greater_than_target_count">El conteo de pastillas debe ser mayor que el conteo objetivo</string>
+    <string name="pills_count_should_match_target_count">El conteo de pastillas debe coincidir con el conteo objetivo</string>
     <string name="pill_count">CONTEO DE PASTILLAS</string>
     <string name="initial_stock_bottle_count">CONTEO INICIAL DEL CONTENEDOR</string>
     <string name="substitute_drug_details">DETALLES DEL MEDICAMENTO SUSTITUTO</string>

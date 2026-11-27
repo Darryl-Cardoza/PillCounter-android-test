@@ -23,6 +23,10 @@ class DispenseStepResolver @Inject constructor(
             backCountOn = preferenceHelper.isRequireBackCountEnabled(),
         )
 
+    /** True when [drugType] is one of the region's control drug types. */
+    fun isControlled(drugType: String?): Boolean =
+        preferenceHelper.getControlDrugTypes(regionProvider.current).contains(drugType.orEmpty())
+
     /** The step counting starts on: the saved one, else the latest counted, else the first count step. */
     suspend fun countingStartStep(
         txnId: Long,

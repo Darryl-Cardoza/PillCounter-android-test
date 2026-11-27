@@ -108,10 +108,11 @@ class CountPanelStateTest {
     }
 
     @Test
-    fun `dispense counting and vial steps finish from the circle, not Proceed`() {
-        assertFalse(panelState(stepType = StepState.TARGET_VERIFICATION).showProceed)
-        assertFalse(panelState(stepType = StepState.TARGET_REVERIFICATION).showProceed)
+    fun `every dispense counting step has Proceed, the vial step does not`() {
+        assertTrue(panelState(stepType = StepState.TARGET_VERIFICATION).showProceed)
+        assertTrue(panelState(stepType = StepState.TARGET_REVERIFICATION).showProceed)
         assertFalse(panelState(stepType = StepState.VIAL).showProceed)
+        assertFalse(panelState(stepType = StepState.SCAN).showProceed)
     }
 
     // ─────────────────────────── stepTitleOverrides ───────────────────────────

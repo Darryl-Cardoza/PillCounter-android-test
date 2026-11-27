@@ -1,6 +1,7 @@
 package com.dispensesure.retail.feature.dispense.domain.model
 
 import androidx.camera.core.ImageProxy
+import com.dispensesure.retail.core.models.DispenseShortFillReason
 import com.dispensesure.retail.core.scanning.domain.model.DetectedPill
 import com.dispensesure.retail.core.scanning.logic.CameraHelper
 import com.dispensesure.retail.core.scanning.logic.TrayColor
@@ -50,4 +51,6 @@ sealed interface DispenseCountAction {
     data object ExpiryRejected : DispenseCountAction
     data object ExpiryProceeded : DispenseCountAction
     data object SkipBackCountTapped : DispenseCountAction
+    data class ShortFillConfirmed(val reason: DispenseShortFillReason) : DispenseCountAction
+    data object ShortFillDismissed : DispenseCountAction
 }

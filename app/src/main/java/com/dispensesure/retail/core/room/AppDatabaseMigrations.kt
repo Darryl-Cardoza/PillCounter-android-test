@@ -232,6 +232,14 @@ object AppDatabaseMigrations {
         }
     }
 
+    /** v14 → v15: dispense txns get the short-fill dispensed count and reason (empty on old rows). */
+    val MIGRATION_14_15 = object : Migration(14, 15) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `dispense_txn` ADD COLUMN `dispensedCount` INTEGER")
+            db.execSQL("ALTER TABLE `dispense_txn` ADD COLUMN `shortFillReason` TEXT")
+        }
+    }
+
     /** v9 → v10: adds `daily_analytics` and `analytics_counted`. No existing table changes. */
     val MIGRATION_9_10 = object : Migration(9, 10) {
         override fun migrate(db: SupportSQLiteDatabase) {

@@ -182,17 +182,37 @@ class AppDatabaseMigrationsTest {
     }
 
     @Test
-    fun `migrated dispense_txn and daily_analytics match a freshly created v14`() {
+    fun `migration 14 to 15 adds empty short fill columns and keeps existing rows`() {
+        val v14Database = openV13Database()
+        AppDatabaseMigrations.MIGRATION_13_14.migrate(v14Database)
+        v14Database.execSQL(
+            "INSERT INTO dispense_txn (txnId, status, isSubstitute, rxNo, isDeleted, createdAt, updatedAt, isGlovesPresent) " +
+                "VALUES (7, 'PARTIAL', 0, 'RX-7', 0, 1, 1, 0)"
+        )
+
+        AppDatabaseMigrations.MIGRATION_14_15.migrate(v14Database)
+
+        v14Database.query("SELECT rxNo, dispensedCount, shortFillReason FROM dispense_txn WHERE txnId = 7").use { cursor ->
+            cursor.moveToFirst()
+            assertEquals("RX-7", cursor.getString(0))
+            assertEquals(true, cursor.isNull(1))
+            assertEquals(true, cursor.isNull(2))
+        }
+    }
+
+    @Test
+    fun `migrated dispense_txn and daily_analytics match a freshly created v15`() {
         val v13Database = openV13Database()
         AppDatabaseMigrations.MIGRATION_13_14.migrate(v13Database)
+        AppDatabaseMigrations.MIGRATION_14_15.migrate(v13Database)
 
-        val freshV14Database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+        val freshV15Database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries().build()
-        val freshV14Sqlite = freshV14Database.openHelper.writableDatabase
+        val freshV15Sqlite = freshV15Database.openHelper.writableDatabase
 
-        assertEquals(freshV14Sqlite.columnsOf("dispense_txn"), v13Database.columnsOf("dispense_txn"))
-        assertEquals(freshV14Sqlite.columnsOf("daily_analytics"), v13Database.columnsOf("daily_analytics"))
-        freshV14Database.close()
+        assertEquals(freshV15Sqlite.columnsOf("dispense_txn"), v13Database.columnsOf("dispense_txn"))
+        assertEquals(freshV15Sqlite.columnsOf("daily_analytics"), v13Database.columnsOf("daily_analytics"))
+        freshV15Database.close()
     }
 
     // dispense_txn and daily_analytics exactly as schema v13 created them.

@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import com.dispensesure.retail.core.faceAuth.data.OperatorName
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
+import com.dispensesure.retail.core.models.DispenseShortFillReason
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.region.Region
 import com.dispensesure.retail.core.region.RegionProvider
@@ -111,6 +112,8 @@ class DispenseCountRepositoryTest {
         substitutedDrugId: Long? = null,
         rxNo: String? = null,
         refillNo: String? = null,
+        dispensedCount: Int? = null,
+        shortFillReason: String? = null,
     ): Long = db.dispenseTxnDao().insertIgnore(
         DispenseTxnEntity(
             status = CountStatus.PARTIAL,
@@ -123,6 +126,8 @@ class DispenseCountRepositoryTest {
             substitutedDrugId = substitutedDrugId,
             rxNo = rxNo,
             refillNo = refillNo,
+            dispensedCount = dispensedCount,
+            shortFillReason = shortFillReason,
         )
     )
 
@@ -483,6 +488,51 @@ class DispenseCountRepositoryTest {
 
         assertEquals(CountStatus.PARTIAL, repository.complete(txnId))
         assertEquals(CountStatus.PARTIAL, db.dispenseTxnDao().getById(txnId)?.status)
+    }
+
+    @Test
+    fun `a short fill with a saved reason is stored COMPLETED`() = runTest {
+        val txnId = insertTxn(targetCount = 30, dispensedCount = 20, shortFillReason = "DSF_IOU")
+        insertCount(txnId, StepState.TARGET_VERIFICATION, 20)
+
+        assertEquals(CountStatus.COMPLETED, repository.complete(txnId))
+        assertEquals(CountStatus.COMPLETED, db.dispenseTxnDao().getById(txnId)?.status)
+    }
+
+    @Test
+    fun `a short fill keeps the original target and reason on the txn`() = runTest {
+        val txnId = insertTxn(targetCount = 30, dispensedCount = 20, shortFillReason = "DSF_PARTIAL")
+        insertCount(txnId, StepState.TARGET_VERIFICATION, 20)
+
+        repository.complete(txnId)
+
+        val txn = db.dispenseTxnDao().getById(txnId)!!
+        assertEquals(30, txn.targetCount)
+        assertEquals(20, txn.dispensedCount)
+        assertEquals("DSF_PARTIAL", txn.shortFillReason)
+    }
+
+    @Test
+    fun `saveShortFill stores the dispensed count and reason code`() = runTest {
+        val txnId = insertTxn(targetCount = 30)
+
+        repository.saveShortFill(txnId, 20, DispenseShortFillReason.IOU)
+
+        val txn = db.dispenseTxnDao().getById(txnId)!!
+        assertEquals(20, txn.dispensedCount)
+        assertEquals("DSF_IOU", txn.shortFillReason)
+    }
+
+    @Test
+    fun `reset clears the short fill reason and dispensed count`() = runTest {
+        val txnId = insertTxn(targetCount = 30, dispensedCount = 20, shortFillReason = "DSF_IOU")
+
+        db.dispenseTxnDao().resetForRecount(txnId)
+
+        val txn = db.dispenseTxnDao().getById(txnId)!!
+        assertEquals(null, txn.dispensedCount)
+        assertEquals(null, txn.shortFillReason)
+        assertEquals(30, txn.targetCount)
     }
 
     // ───────────────────────── analytics events ─────────────────────────

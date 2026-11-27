@@ -8,6 +8,7 @@ import com.dispensesure.retail.core.models.StepState.SCAN
 import com.dispensesure.retail.core.models.StepState.TARGET_REVERIFICATION
 import com.dispensesure.retail.core.models.StepState.TARGET_VERIFICATION
 import com.dispensesure.retail.core.models.StepState.VIAL
+import com.dispensesure.retail.core.room.models.enums.CountStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,6 +21,8 @@ class DispenseWorkflowTest {
     private val baseFlow = listOf(SCAN, CONTAINER_INITIATE, TARGET_VERIFICATION, VIAL)
     private val shortFlow = listOf(SCAN, TARGET_VERIFICATION, VIAL)
     private val targetNotMet = DoneOutcome.Error(R.string.pills_count_should_be_greater_than_target_count)
+    private val countMismatch = DoneOutcome.Error(R.string.pills_count_should_match_target_count)
+    private val zeroCount = DoneOutcome.Error(R.string.zero_count_cannot_proceed)
 
     private fun steps(
         isTxnLoaded: Boolean = true,
@@ -35,7 +38,11 @@ class DispenseWorkflowTest {
         stepTarget: Int = 0,
         orderTarget: Int? = 30,
         isTxnLoaded: Boolean = true,
-    ) = DispenseWorkflow.onDone(step, countedTotal, stepTarget, orderTarget, isTxnLoaded)
+        isControlled: Boolean = false,
+        hasShortFillReason: Boolean = false,
+    ) = DispenseWorkflow.onDone(
+        step, countedTotal, stepTarget, orderTarget, isTxnLoaded, isControlled, hasShortFillReason,
+    )
 
     // ─────────────────────────── steps ───────────────────────────
 
@@ -164,8 +171,30 @@ class DispenseWorkflowTest {
     }
 
     @Test
-    fun `the pour-out below the order's target is turned down`() {
-        assertEquals(targetNotMet, onDone(CONTAINER_INITIATE, countedTotal = 29, orderTarget = 30))
+    fun `the pour-out below the target goes next for a drug that is not controlled`() {
+        assertEquals(DoneOutcome.Next, onDone(CONTAINER_INITIATE, countedTotal = 20, orderTarget = 30))
+    }
+
+    @Test
+    fun `the pour-out below the target asks a controlled drug for a reason`() {
+        assertEquals(
+            DoneOutcome.NeedsShortFillReason,
+            onDone(CONTAINER_INITIATE, countedTotal = 20, orderTarget = 30, isControlled = true),
+        )
+    }
+
+    @Test
+    fun `the pour-out below the target is turned down for a controlled drug that already has a reason`() {
+        assertEquals(
+            targetNotMet,
+            onDone(CONTAINER_INITIATE, countedTotal = 18, orderTarget = 20, isControlled = true, hasShortFillReason = true),
+        )
+    }
+
+    @Test
+    fun `the pour-out with nothing counted shows the zero toast`() {
+        assertEquals(zeroCount, onDone(CONTAINER_INITIATE, countedTotal = 0, orderTarget = 30))
+        assertEquals(zeroCount, onDone(CONTAINER_INITIATE, countedTotal = 0, orderTarget = 30, isControlled = true))
     }
 
     @Test
@@ -179,9 +208,38 @@ class DispenseWorkflowTest {
     }
 
     @Test
-    fun `the prescribed count off target is turned down`() {
-        assertEquals(targetNotMet, onDone(TARGET_VERIFICATION, countedTotal = 29, stepTarget = 30))
-        assertEquals(targetNotMet, onDone(TARGET_VERIFICATION, countedTotal = 31, stepTarget = 30))
+    fun `the prescribed count over the target is turned down`() {
+        assertEquals(countMismatch, onDone(TARGET_VERIFICATION, countedTotal = 31, stepTarget = 30))
+    }
+
+    @Test
+    fun `the prescribed count below the target asks for a reason when none is saved`() {
+        assertEquals(DoneOutcome.NeedsShortFillReason, onDone(TARGET_VERIFICATION, countedTotal = 20, stepTarget = 30))
+        assertEquals(
+            DoneOutcome.NeedsShortFillReason,
+            onDone(TARGET_VERIFICATION, countedTotal = 20, stepTarget = 30, isControlled = true),
+        )
+    }
+
+    @Test
+    fun `the prescribed count below the target is turned down once a reason is saved`() {
+        assertEquals(
+            countMismatch,
+            onDone(TARGET_VERIFICATION, countedTotal = 18, stepTarget = 20, hasShortFillReason = true),
+        )
+    }
+
+    @Test
+    fun `the prescribed count with nothing counted shows the zero toast`() {
+        assertEquals(zeroCount, onDone(TARGET_VERIFICATION, countedTotal = 0, stepTarget = 30))
+    }
+
+    @Test
+    fun `the prescribed count meets a reduced target exactly after a reason is saved`() {
+        assertEquals(
+            DoneOutcome.Next,
+            onDone(TARGET_VERIFICATION, countedTotal = 20, stepTarget = 20, hasShortFillReason = true),
+        )
     }
 
     @Test
@@ -192,7 +250,8 @@ class DispenseWorkflowTest {
     @Test
     fun `the recount moves on only on the target`() {
         assertEquals(DoneOutcome.Next, onDone(TARGET_REVERIFICATION, countedTotal = 30, stepTarget = 30))
-        assertEquals(targetNotMet, onDone(TARGET_REVERIFICATION, countedTotal = 29, stepTarget = 30))
+        assertEquals(countMismatch, onDone(TARGET_REVERIFICATION, countedTotal = 29, stepTarget = 30))
+        assertEquals(countMismatch, onDone(TARGET_REVERIFICATION, countedTotal = 31, stepTarget = 30))
     }
 
     @Test
@@ -250,5 +309,23 @@ class DispenseWorkflowTest {
     @Test
     fun `there is no skip when the vial is the last step`() {
         assertFalse(DispenseWorkflow.offerSkipBackCount(listOf(TARGET_VERIFICATION, VIAL), poured = 30, orderTarget = 30))
+    }
+
+    // ─────────────────────────── completionStatus ───────────────────────────
+
+    @Test
+    fun `a dispense below its target completes as partial`() {
+        assertEquals(CountStatus.PARTIAL, DispenseWorkflow.completionStatus(dispensedCount = 20, effectiveTarget = 30))
+    }
+
+    @Test
+    fun `a dispense that meets its effective target completes`() {
+        assertEquals(CountStatus.COMPLETED, DispenseWorkflow.completionStatus(dispensedCount = 20, effectiveTarget = 20))
+        assertEquals(CountStatus.COMPLETED, DispenseWorkflow.completionStatus(dispensedCount = 30, effectiveTarget = 30))
+    }
+
+    @Test
+    fun `a dispense with no target completes`() {
+        assertEquals(CountStatus.COMPLETED, DispenseWorkflow.completionStatus(dispensedCount = 20, effectiveTarget = null))
     }
 }

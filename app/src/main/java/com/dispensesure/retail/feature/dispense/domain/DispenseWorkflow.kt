@@ -3,6 +3,7 @@ package com.dispensesure.retail.feature.dispense.domain
 import androidx.annotation.StringRes
 import com.dispensesure.retail.R
 import com.dispensesure.retail.core.models.StepState
+import com.dispensesure.retail.core.room.models.enums.CountStatus
 
 /** What Done on a counting step leads to. */
 sealed interface DoneOutcome {
@@ -13,6 +14,8 @@ sealed interface DoneOutcome {
     data class Error(@StringRes val text: Int) : DoneOutcome
     // Pour-out with no order target loaded: Done does nothing, as before.
     data object Ignored : DoneOutcome
+    // Counted below the target with no reason saved yet: ask Partial Fill or IOU first.
+    data object NeedsShortFillReason : DoneOutcome
 }
 
 /** What finishing a dispense leads to. */
@@ -22,10 +25,12 @@ sealed interface FinishOutcome {
     data object Complete : FinishOutcome
 }
 
-/** The dispense count's step rules. Values in, decisions out; no Room, files or Android. */
+/** The dispense count's step rules. Values in, decisions out; no database access, files or Android. */
 object DispenseWorkflow {
 
     private val targetNotMet = DoneOutcome.Error(R.string.pills_count_should_be_greater_than_target_count)
+    private val countMismatch = DoneOutcome.Error(R.string.pills_count_should_match_target_count)
+    private val zeroCount = DoneOutcome.Error(R.string.zero_count_cannot_proceed)
 
     /**
      * The steps of one dispense. A loaded txn whose drug has no type runs the short flow.
@@ -85,8 +90,9 @@ object DispenseWorkflow {
         steps.getOrNull(steps.indexOf(current) + 1)
 
     /**
-     * Done on [step]. The pour-out must reach the order's target; the counts must hit the
-     * step's target exactly; a back count short of its target asks before finishing.
+     * Done on [step]. [orderTarget] and [stepTarget] are the effective target. A short pour-out
+     * or prescribed count asks for a Partial / IOU reason once, a saved reason needs an exact
+     * count, and a back count short of its target asks before finishing.
      */
     fun onDone(
         step: StepState,
@@ -94,18 +100,29 @@ object DispenseWorkflow {
         stepTarget: Int,
         orderTarget: Int?,
         isTxnLoaded: Boolean,
+        isControlled: Boolean,
+        hasShortFillReason: Boolean,
     ): DoneOutcome = when (step) {
+        // Only a controlled drug is asked here; any other drug is asked at the prescribed count.
         StepState.CONTAINER_INITIATE -> when {
             orderTarget == null -> DoneOutcome.Ignored
-            orderTarget <= countedTotal -> DoneOutcome.Next
+            countedTotal <= 0 -> zeroCount
+            countedTotal >= orderTarget -> DoneOutcome.Next
+            !isControlled -> DoneOutcome.Next
+            !hasShortFillReason -> DoneOutcome.NeedsShortFillReason
             else -> targetNotMet
         }
         StepState.CONTAINER_PENDING ->
             if (stepTarget - countedTotal > 0) DoneOutcome.ConfirmMismatch else DoneOutcome.Finish
-        StepState.TARGET_VERIFICATION ->
-            if (isTxnLoaded && stepTarget == countedTotal) DoneOutcome.Next else targetNotMet
+        StepState.TARGET_VERIFICATION -> when {
+            !isTxnLoaded -> targetNotMet
+            countedTotal <= 0 -> zeroCount
+            countedTotal == stepTarget -> DoneOutcome.Next
+            countedTotal < stepTarget && !hasShortFillReason -> DoneOutcome.NeedsShortFillReason
+            else -> countMismatch
+        }
         StepState.TARGET_REVERIFICATION ->
-            if (stepTarget == countedTotal) DoneOutcome.Next else targetNotMet
+            if (stepTarget == countedTotal) DoneOutcome.Next else countMismatch
         else -> DoneOutcome.Next
     }
 
@@ -129,6 +146,10 @@ object DispenseWorkflow {
      */
     fun offerSkipBackCount(steps: List<StepState>, poured: Int, orderTarget: Int): Boolean =
         next(steps, StepState.VIAL) == StepState.CONTAINER_PENDING && poured == orderTarget
+
+    /** PARTIAL when fewer pills were dispensed than the effective target, else COMPLETED. */
+    fun completionStatus(dispensedCount: Int, effectiveTarget: Int?): CountStatus =
+        if (effectiveTarget != null && dispensedCount < effectiveTarget) CountStatus.PARTIAL else CountStatus.COMPLETED
 
     private fun isMissingDrugType(drugType: String?): Boolean =
         drugType.isNullOrEmpty() || drugType.equals("null", ignoreCase = true)

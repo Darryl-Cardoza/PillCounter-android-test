@@ -12,6 +12,8 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import com.dispensesure.retail.R
 import com.dispensesure.retail.core.models.StepState
+import com.dispensesure.retail.core.models.labelRes
+import com.dispensesure.retail.core.models.shortFillReasonOf
 import com.dispensesure.retail.core.room.models.dtos.DispenseCountInfo
 import com.dispensesure.retail.core.room.models.dtos.DispenseTxnDetail
 import com.dispensesure.retail.core.utils.common.DateFormats
@@ -126,6 +128,18 @@ class DrugHistoryDetailPdfExporter(private val context: Context) {
 
             val verCount = txn.counts.sumForStep(StepState.TARGET_VERIFICATION)
             ctx.y = drawSummaryTile(ctx.cv, ctx.y + 12f, verCount, txn.targetCount)
+            shortFillReasonOf(txn.shortFillReason)?.let { reason ->
+                ctx.need(34f)
+                ctx.cv.drawText(
+                    context.getString(R.string.history_requested_count, txn.targetCount ?: 0),
+                    mH, ctx.y + 14f, bp(C_TEXT_MED, 9f),
+                )
+                ctx.cv.drawText(
+                    context.getString(R.string.history_short_fill_reason, context.getString(reason.labelRes())),
+                    mH, ctx.y + 28f, bp(C_TEXT_MED, 9f),
+                )
+                ctx.y += 34f
+            }
             ctx.y += 16f
 
             val isBatchFlow = txn.drugType != null && txn.drugType.toString() != "null"

@@ -60,6 +60,8 @@ class DispenseMessageBuilderTest {
         note: String? = "some note",
         bottleTxnDetailsIds: List<Long> = emptyList(),
         targetCount: Int? = null,
+        dispensedCount: Int? = null,
+        shortFillReason: String? = null,
     ): DispenseTxnEntity = DispenseTxnEntity(
         txnId = txnId,
         status = CountStatus.COMPLETED,
@@ -77,6 +79,8 @@ class DispenseMessageBuilderTest {
         },
         rxNo = rxNo,
         targetCount = targetCount,
+        dispensedCount = dispensedCount,
+        shortFillReason = shortFillReason,
     )
 
     private fun detail(
@@ -574,6 +578,90 @@ class DispenseMessageBuilderTest {
     @Test
     fun `fill status is Complete when there is no target`() =
         assertEquals("Complete", zdsField(dispensed = 20, target = null, field = "fillStatus"))
+
+    // ============================ SHORT FILL (Partial Fill / IOU) ============================
+
+    private fun shortFillMessage(
+        config: HL7Config,
+        dispensed: Int = 20,
+        target: Int? = 30,
+        reason: String? = "DSF_IOU",
+    ): String = DispenseMessageBuilder.buildDispenseMessage(
+        txn = txn(
+            txnId = 203L, rxNo = "RX-SF", note = null, targetCount = target,
+            dispensedCount = reason?.let { dispensed }, shortFillReason = reason,
+        ),
+        txnDetails = listOf(detail(countId = 1L, pillCount = dispensed, step = StepState.TARGET_VERIFICATION.name)),
+        drugCode = "NDC1", scannedDrugCode = "NDC1",
+        drugName = "Drug", pharmacistName = null,
+        isNdcVerified = true, config = config,
+    )
+
+    private fun shortFillObx(raw: String): List<String> =
+        raw.split('\r').filter { it.startsWith("OBX|") && it.contains("SHORT_FILL") }
+
+    @Test
+    fun `a short fill writes a SHORT_FILL OBX with the reason and requested quantity`() {
+        val raw = shortFillMessage(versionedConfig("2.5.1", Hl7Format.DISPENSESURE_STANDARD))
+
+        val rows = shortFillObx(raw)
+        assertEquals(1, rows.size)
+        assertTrue(rows.first(), rows.first().contains("|CE|SHORT_FILL||DSF_IOU^30"))
+        assertTrue(rows.first().endsWith("|F"))
+    }
+
+    @Test
+    fun `a Partial Fill writes its own reason code in the SHORT_FILL OBX`() {
+        val raw = shortFillMessage(versionedConfig("2.5.1", Hl7Format.DISPENSESURE_STANDARD), reason = "DSF_PARTIAL")
+
+        assertTrue(shortFillObx(raw).single().contains("SHORT_FILL||DSF_PARTIAL^30"))
+    }
+
+    @Test
+    fun `a short fill is still sent as Partial fill status`() {
+        val raw = shortFillMessage(nativeConfig())
+
+        assertEquals("Partial", raw.split('\r').first { it.startsWith("ZDS|") }.split("|")[ZDS_FILL_STATUS])
+    }
+
+    @Test
+    fun `a full fill has no SHORT_FILL OBX`() {
+        val raw = shortFillMessage(
+            versionedConfig("2.5.1", Hl7Format.DISPENSESURE_STANDARD), dispensed = 30, target = 30, reason = null,
+        )
+
+        assertTrue(shortFillObx(raw).isEmpty())
+    }
+
+    @Test
+    fun `a short count with no reason saved has no SHORT_FILL OBX`() {
+        val raw = shortFillMessage(versionedConfig("2.5.1", Hl7Format.DISPENSESURE_STANDARD), reason = null)
+
+        assertTrue(shortFillObx(raw).isEmpty())
+    }
+
+    @Test
+    fun `a short fill below HL7 2_4 has no SHORT_FILL OBX`() {
+        val raw = shortFillMessage(versionedConfig("2.3.1", Hl7Format.DISPENSESURE_STANDARD))
+
+        assertTrue(shortFillObx(raw).isEmpty())
+    }
+
+    @Test
+    fun `the native format carries the requested quantity and reason in ZDS`() {
+        val zds = shortFillMessage(nativeConfig()).split('\r').first { it.startsWith("ZDS|") }.split("|")
+
+        assertTrue(zds.contains("DSF_IOU"))
+        assertTrue(zds.contains("30"))
+    }
+
+    @Test
+    fun `the native format sends no reason on a full fill`() {
+        val zds = shortFillMessage(nativeConfig(), dispensed = 30, target = 30, reason = null)
+            .split('\r').first { it.startsWith("ZDS|") }.split("|")
+
+        assertFalse(zds.any { it.startsWith("DSF_") })
+    }
 
     @Test
     fun `verification status is U when the drug code was not verified`() =
