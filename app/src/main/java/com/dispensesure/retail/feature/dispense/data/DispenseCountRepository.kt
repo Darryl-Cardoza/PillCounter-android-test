@@ -12,6 +12,8 @@ import com.dispensesure.retail.core.events.DomainEventBus
 import com.dispensesure.retail.core.faceAuth.data.OperatorNameProvider
 import com.dispensesure.retail.core.models.DISPENSED_QUANTITY_STEP
 import com.dispensesure.retail.core.models.DispenseShortFillReason
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.effectiveTargetCount
 import com.dispensesure.retail.core.region.RegionProvider
@@ -253,6 +255,38 @@ class DispenseCountRepository @Inject constructor(
         )
     }
 
+    // ─────────────────────────── Back-count reasons ───────────────────────────
+
+    /**
+     * Saves the back-count reasons, with the evidence photo when there is one. A failed photo
+     * write throws, so the reasons are never saved without their photo.
+     * [saveFile] false skips the file (the tour).
+     */
+    suspend fun saveBackCountReasons(
+        txnId: Long,
+        entries: List<ReasonCaseEntry>,
+        evidenceStill: Bitmap?,
+        grayscale: Boolean,
+        saveFile: Boolean = true,
+    ) {
+        val path = if (evidenceStill == null || !saveFile) null else withContext(Dispatchers.IO) {
+            saveBitmapToFile(
+                context,
+                evidenceStill,
+                "reason_evidence_${System.currentTimeMillis()}.jpg",
+                "transaction_details",
+                grayscale = grayscale,
+            )
+        }
+        // A retry after a failed completion saves again; the earlier photo would be left unreferenced.
+        val oldPath = ReasonCaseCodec.decodeEvidencePath(dispenseTxnDao.getById(txnId)?.reasonCasesJson)
+        dispenseTxnDao.updateReasonCases(txnId, ReasonCaseCodec.encode(entries, path))
+        // Deleted after the new JSON is saved, so a failed write never loses the old photo.
+        if (oldPath != null && oldPath != path) {
+            withContext(Dispatchers.IO) { deleteFilesQuietly(listOf(oldPath), logger) }
+        }
+    }
+
     /** The txn's saved vial still, decrypted when needed. Null when there is none or it can't be read. */
     suspend fun loadVialPhoto(txnId: Long): Bitmap? = withContext(Dispatchers.IO) {
         try {
@@ -331,6 +365,8 @@ class DispenseCountRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             // Files first: once the rows are gone their paths are unrecoverable.
             deleteFilesQuietly(dispenseCountDao.getImagePathsForTxn(txnId), logger)
+            ReasonCaseCodec.decodeEvidencePath(dispenseTxnDao.getById(txnId)?.reasonCasesJson)
+                ?.let { deleteFilesQuietly(listOf(it), logger) }
             val countsRemoved = dispenseCountDao.deleteAllForTxn(txnId)
             dispenseTxnDao.resetForRecount(txnId)
             countsRemoved

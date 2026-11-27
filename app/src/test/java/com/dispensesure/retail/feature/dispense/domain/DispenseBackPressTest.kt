@@ -12,9 +12,18 @@ class DispenseBackPressTest {
         isIdleOverlayShown: Boolean = false,
         stage: DispenseStage = DispenseStage.PRE_RX,
         isFromQueue: Boolean = false,
-    ) = DispenseBackPress.onDeviceBack(isHistoryShown, isIdleOverlayShown, stage, isFromQueue)
+        isEvidenceCapture: Boolean = false,
+    ) = DispenseBackPress.onDeviceBack(isHistoryShown, isIdleOverlayShown, stage, isFromQueue, isEvidenceCapture)
 
     // ─────────────────────────── device back ───────────────────────────
+
+    @Test
+    fun `back during the reason photo step cancels it instead of leaving`() {
+        assertEquals(
+            BackPressOutcome.CancelEvidence,
+            onDeviceBack(isEvidenceCapture = true, stage = DispenseStage.COUNTING),
+        )
+    }
 
     @Test
     fun `an open history view closes first`() {

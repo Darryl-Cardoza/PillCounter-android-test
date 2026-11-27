@@ -201,18 +201,38 @@ class AppDatabaseMigrationsTest {
     }
 
     @Test
-    fun `migrated dispense_txn and daily_analytics match a freshly created v15`() {
+    fun `migration 15 to 16 adds an empty reason cases column and keeps existing rows`() {
+        val v15Database = openV13Database()
+        AppDatabaseMigrations.MIGRATION_13_14.migrate(v15Database)
+        AppDatabaseMigrations.MIGRATION_14_15.migrate(v15Database)
+        v15Database.execSQL(
+            "INSERT INTO dispense_txn (txnId, status, isSubstitute, rxNo, isDeleted, createdAt, updatedAt, isGlovesPresent) " +
+                "VALUES (7, 'PARTIAL', 0, 'RX-7', 0, 1, 1, 0)"
+        )
+
+        AppDatabaseMigrations.MIGRATION_15_16.migrate(v15Database)
+
+        v15Database.query("SELECT rxNo, reasonCasesJson FROM dispense_txn WHERE txnId = 7").use { cursor ->
+            cursor.moveToFirst()
+            assertEquals("RX-7", cursor.getString(0))
+            assertEquals(true, cursor.isNull(1))
+        }
+    }
+
+    @Test
+    fun `migrated dispense_txn and daily_analytics match a freshly created v16`() {
         val v13Database = openV13Database()
         AppDatabaseMigrations.MIGRATION_13_14.migrate(v13Database)
         AppDatabaseMigrations.MIGRATION_14_15.migrate(v13Database)
+        AppDatabaseMigrations.MIGRATION_15_16.migrate(v13Database)
 
-        val freshV15Database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+        val freshV16Database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries().build()
-        val freshV15Sqlite = freshV15Database.openHelper.writableDatabase
+        val freshV16Sqlite = freshV16Database.openHelper.writableDatabase
 
-        assertEquals(freshV15Sqlite.columnsOf("dispense_txn"), v13Database.columnsOf("dispense_txn"))
-        assertEquals(freshV15Sqlite.columnsOf("daily_analytics"), v13Database.columnsOf("daily_analytics"))
-        freshV15Database.close()
+        assertEquals(freshV16Sqlite.columnsOf("dispense_txn"), v13Database.columnsOf("dispense_txn"))
+        assertEquals(freshV16Sqlite.columnsOf("daily_analytics"), v13Database.columnsOf("daily_analytics"))
+        freshV16Database.close()
     }
 
     // dispense_txn and daily_analytics exactly as schema v13 created them.

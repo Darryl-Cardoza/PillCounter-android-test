@@ -240,6 +240,13 @@ object AppDatabaseMigrations {
         }
     }
 
+    /** v15 → v16: adds the back-count reasons JSON column. */
+    val MIGRATION_15_16 = object : Migration(15, 16) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `dispense_txn` ADD COLUMN `reasonCasesJson` TEXT")
+        }
+    }
+
     /** v9 → v10: adds `daily_analytics` and `analytics_counted`. No existing table changes. */
     val MIGRATION_9_10 = object : Migration(9, 10) {
         override fun migrate(db: SupportSQLiteDatabase) {

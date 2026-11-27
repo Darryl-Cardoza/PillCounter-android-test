@@ -30,6 +30,9 @@ data class CountPanelState(
     // VIAL step: a still is on screen / a capture is in flight.
     val hasStill: Boolean,
     val isCapturing: Boolean,
+    // Back-count reason photo: the same capture bar as the vial step.
+    val isEvidenceCapture: Boolean = false,
+    val evidencePrompt: String? = null,
 ) {
     val isFixed: Boolean
         get() = !isOpenCount && stepType != StepState.CONTAINER_INITIATE

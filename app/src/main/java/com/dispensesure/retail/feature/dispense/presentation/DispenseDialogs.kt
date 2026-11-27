@@ -3,19 +3,32 @@ package com.dispensesure.retail.feature.dispense.presentation
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.models.BackCountDiscrepancy
 import com.dispensesure.retail.core.models.DispenseShortFillReason
+import com.dispensesure.retail.core.models.ReasonCaseSelection
 import com.dispensesure.retail.core.models.labelRes
+import com.dispensesure.retail.core.models.shortfallOptions
 import com.dispensesure.retail.core.region.regionStringResource
 import com.dispensesure.retail.core.scanning.logic.TrayColor
 import com.dispensesure.retail.core.scanning.presentation.compose.AddNoteDialog
+import com.dispensesure.retail.core.tourguide.FtueController
+import com.dispensesure.retail.core.tourguide.TourDialogHost
+import com.dispensesure.retail.core.tourguide.tourTarget
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.CommonDialog
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils.CommonSingleSelectDialog
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseCountUiState
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowAction
 import com.dispensesure.retail.feature.dispense.domain.model.DispenseFlowUiState
+import com.dispensesure.retail.feature.dispense.presentation.compose.ReasonCaseDialog
+import com.dispensesure.retail.feature.dispense.presentation.compose.ReasonCaseDialogContent
 import com.dispensesure.retail.feature.dispense.presentation.compose.TargetPillsCountDialog
 import com.dispensesure.retail.feature.expiry.presentation.compose.ExpiryWarningDialog
 
@@ -46,15 +59,35 @@ fun DispenseCountDialogs(
         )
     }
 
-    if (countState.showCountMismatchDialog) {
-        CommonDialog(
-            message = stringResource(R.string.the_counted_quantity_does_not_match_the_target_count),
-            title = stringResource(R.string.count_mismatch),
-            confirmText = stringResource(R.string.yes),
-            cancelText = stringResource(R.string.no),
-            onConfirm = { onCountAction(DispenseCountAction.CountMismatchConfirmed) },
-            onCancel = { onCountAction(DispenseCountAction.CountMismatchDismissed) },
+    // Hidden while the evidence photo is taken; the selection stays for the save.
+    countState.reasonSelection?.takeIf { !countState.isCapturingEvidence }?.let { selection ->
+        val isSurplus = countState.reasonDiscrepancy is BackCountDiscrepancy.Surplus
+        ReasonCaseDialog(
+            title = stringResource(if (isSurplus) R.string.reason_title_surplus else R.string.reason_title_shortfall),
+            message = stringResource(R.string.reason_select_format, selection.gap),
+            selection = selection,
+            onToggle = { code -> onCountAction(DispenseCountAction.ReasonToggled(code)) },
+            onQuantity = { code, quantity -> onCountAction(DispenseCountAction.ReasonQuantityChanged(code, quantity)) },
+            onCancel = { onCountAction(DispenseCountAction.ReasonDialogCancelled) },
+            onConfirm = { onCountAction(DispenseCountAction.ReasonDialogConfirmed) },
         )
+    }
+
+    // Tour: a real popup with a demo gap of 3, drawn in the tour's own window; Next closes it.
+    if (countState.showTourReasonDialog && FtueController.state.isActive) {
+        var demoSelection by remember { mutableStateOf(ReasonCaseSelection(shortfallOptions(), 3)) }
+        TourDialogHost(state = FtueController.state, onNext = { onCountAction(DispenseCountAction.TourReasonNext) }) {
+            ReasonCaseDialogContent(
+                title = stringResource(R.string.reason_title_shortfall),
+                message = stringResource(R.string.reason_select_format, demoSelection.gap),
+                selection = demoSelection,
+                onToggle = { code -> demoSelection = demoSelection.toggle(code) },
+                onQuantity = { code, quantity -> demoSelection = demoSelection.setQuantity(code, quantity) },
+                onCancel = {},
+                onConfirm = {},
+                buttonsModifier = Modifier.tourTarget(FtueController.state, "reason_dialog_actions"),
+            )
+        }
     }
 
     if (countState.showShortFillDialog) {

@@ -1,6 +1,8 @@
 package com.dispensesure.retail.feature.hl7.util
 
 import android.util.Base64
+import com.dispensesure.retail.core.models.ReasonCaseCodec
+import com.dispensesure.retail.core.models.ReasonCaseEntry
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.room.models.DispenseCountEntity
 import com.dispensesure.retail.core.room.models.DispenseTxnEntity
@@ -62,6 +64,7 @@ class DispenseMessageBuilderTest {
         targetCount: Int? = null,
         dispensedCount: Int? = null,
         shortFillReason: String? = null,
+        reasonCasesJson: String? = null,
     ): DispenseTxnEntity = DispenseTxnEntity(
         txnId = txnId,
         status = CountStatus.COMPLETED,
@@ -81,6 +84,7 @@ class DispenseMessageBuilderTest {
         targetCount = targetCount,
         dispensedCount = dispensedCount,
         shortFillReason = shortFillReason,
+        reasonCasesJson = reasonCasesJson,
     )
 
     private fun detail(
@@ -653,6 +657,58 @@ class DispenseMessageBuilderTest {
 
         assertTrue(zds.contains("DSF_IOU"))
         assertTrue(zds.contains("30"))
+    }
+
+    // ============================ BACK-COUNT REASONS ============================
+
+    private val reasonJson = ReasonCaseCodec.encode(
+        listOf(ReasonCaseEntry("BCS_MISSING", 1), ReasonCaseEntry("BCS_BROKEN", 3)),
+        "/storage/ev_1.jpg",
+    )
+
+    private fun reasonMessage(config: HL7Config, json: String? = reasonJson): String =
+        DispenseMessageBuilder.buildDispenseMessage(
+            txn = txn(txnId = 100L, rxNo = "RX-R", note = null, reasonCasesJson = json),
+            txnDetails = listOf(detail(countId = 1L, pillCount = 10, step = StepState.TARGET_VERIFICATION.name)),
+            drugCode = "NDC1", scannedDrugCode = "NDC1",
+            drugName = "Drug", pharmacistName = null,
+            config = config,
+        )
+
+    @Test
+    fun `native message carries one reasonCases entry per case`() {
+        val zds = reasonMessage(nativeConfig()).split('\r').first { it.startsWith("ZDS|") }
+
+        assertTrue(zds, zds.contains("BACK_COUNT^100^BCS_MISSING^1^/images/ev_1.jpg^^^SHORTFALL"))
+        assertTrue(zds, zds.contains("BACK_COUNT^100^BCS_BROKEN^3^/images/ev_1.jpg^^^SHORTFALL"))
+        assertFalse(zds, zds.contains("\\S\\"))
+    }
+
+    @Test
+    fun `native image list includes reason_evidence`() {
+        val zds = reasonMessage(nativeConfig()).split('\r').first { it.startsWith("ZDS|") }
+
+        assertTrue(zds, zds.contains("/images/ev_1.jpg^reason_evidence^NDC1"))
+    }
+
+    @Test
+    fun `OBX message has REASON_CODE and REASON_IMG rows`() {
+        val rows = reasonMessage(versionedConfig("2.5.1", Hl7Format.DISPENSESURE_STANDARD))
+            .split('\r').filter { it.startsWith("OBX|") }
+
+        assertEquals(2, rows.count { it.contains("|CE|REASON_CODE|") })
+        assertTrue(rows.any { it.contains("|REASON_CODE||BCS_BROKEN^3") })
+        assertTrue(rows.any { it.contains("|RP|REASON_IMG|") && it.contains("/images/ev_1.jpg") })
+    }
+
+    @Test
+    fun `txn with null reasonCasesJson produces no reason data`() {
+        val standard = reasonMessage(versionedConfig("2.5.1", Hl7Format.DISPENSESURE_STANDARD), json = null)
+        val native = reasonMessage(nativeConfig(), json = null)
+
+        assertFalse(standard.contains("REASON_"))
+        assertFalse(native.contains("BACK_COUNT"))
+        assertFalse(native.contains("reason_evidence"))
     }
 
     @Test

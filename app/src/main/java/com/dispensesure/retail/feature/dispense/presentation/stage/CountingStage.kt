@@ -40,9 +40,24 @@ fun BoxScope.CountingStage(
             onDone = { onCountAction(DispenseCountAction.DoneTapped) },
             onShowHistory = onShowHistory,
             onCountSteady = { onCountAction(DispenseCountAction.CountSteadied) },
-            onCapture = { onCountAction(DispenseCountAction.VialCaptureTapped) },
-            onRedoCapture = { onCountAction(DispenseCountAction.VialRedoTapped) },
-            onSaveCapture = { onCountAction(DispenseCountAction.VialSaveTapped) },
+            onCapture = {
+                onCountAction(
+                    if (countPanelState.isEvidenceCapture) DispenseCountAction.EvidenceCaptureTapped
+                    else DispenseCountAction.VialCaptureTapped
+                )
+            },
+            onRedoCapture = {
+                onCountAction(
+                    if (countPanelState.isEvidenceCapture) DispenseCountAction.EvidenceRedoTapped
+                    else DispenseCountAction.VialRedoTapped
+                )
+            },
+            onSaveCapture = {
+                onCountAction(
+                    if (countPanelState.isEvidenceCapture) DispenseCountAction.EvidenceDoneTapped
+                    else DispenseCountAction.VialSaveTapped
+                )
+            },
             onReset = if (canReset) onResetTapped else null,
         )
     }

@@ -2,15 +2,17 @@ package com.dispensesure.retail.feature.dispense.domain
 
 import androidx.annotation.StringRes
 import com.dispensesure.retail.R
+import com.dispensesure.retail.core.models.BackCountDiscrepancy
 import com.dispensesure.retail.core.models.StepState
+import com.dispensesure.retail.core.models.backCountDiscrepancy
 import com.dispensesure.retail.core.room.models.enums.CountStatus
 
 /** What Done on a counting step leads to. */
 sealed interface DoneOutcome {
     data object Next : DoneOutcome
     data object Finish : DoneOutcome
-    // Back count came out short: ask before finishing.
-    data object ConfirmMismatch : DoneOutcome
+    // Back count does not match: ask for reasons before finishing.
+    data class NeedsBackCountReason(val discrepancy: BackCountDiscrepancy) : DoneOutcome
     data class Error(@StringRes val text: Int) : DoneOutcome
     // Pour-out with no order target loaded: Done does nothing, as before.
     data object Ignored : DoneOutcome
@@ -92,7 +94,7 @@ object DispenseWorkflow {
     /**
      * Done on [step]. [orderTarget] and [stepTarget] are the effective target. A short pour-out
      * or prescribed count asks for a Partial / IOU reason once, a saved reason needs an exact
-     * count, and a back count short of its target asks before finishing.
+     * count, and a back count that differs from its target asks for reasons before finishing.
      */
     fun onDone(
         step: StepState,
@@ -113,7 +115,8 @@ object DispenseWorkflow {
             else -> targetNotMet
         }
         StepState.CONTAINER_PENDING ->
-            if (stepTarget - countedTotal > 0) DoneOutcome.ConfirmMismatch else DoneOutcome.Finish
+            if (countedTotal == stepTarget) DoneOutcome.Finish
+            else DoneOutcome.NeedsBackCountReason(backCountDiscrepancy(stepTarget, countedTotal))
         StepState.TARGET_VERIFICATION -> when {
             !isTxnLoaded -> targetNotMet
             countedTotal <= 0 -> zeroCount
@@ -126,17 +129,10 @@ object DispenseWorkflow {
         else -> DoneOutcome.Next
     }
 
-    /** Finishing the dispense. The note is asked for when the setting is on, or when the back count came out short. */
-    fun finish(
-        totalPillCount: Int,
-        notesDialogOn: Boolean,
-        step: StepState,
-        stepTarget: Int,
-        countedTotal: Int,
-    ): FinishOutcome = when {
+    /** Finishing the dispense. The note is asked for only when the setting is on. */
+    fun finish(totalPillCount: Int, notesDialogOn: Boolean): FinishOutcome = when {
         totalPillCount == 0 -> FinishOutcome.NoCounts
         notesDialogOn -> FinishOutcome.AskNote
-        stepTarget - countedTotal > 0 && step == StepState.CONTAINER_PENDING -> FinishOutcome.AskNote
         else -> FinishOutcome.Complete
     }
 

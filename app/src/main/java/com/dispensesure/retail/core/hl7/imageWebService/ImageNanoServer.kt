@@ -3,6 +3,7 @@ package com.dispensesure.retail.core.hl7.imageWebService
 import android.content.Context
 import android.util.Base64
 import com.dispensesure.retail.core.hl7.mllp.tls.TlsImageKeystoreUtil
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.toImageLabel
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
 import com.dispensesure.retail.core.room.dao.DispenseCountDao
@@ -278,6 +279,12 @@ class ImageNanoServer(
             }
         }
 
+        // The back-count reason photo, after the step images.
+        ReasonCaseCodec.decodeEvidencePath(txn.reasonCasesJson)?.let { path ->
+            resolveFile(path)?.let { entries.add(ImageEntry("BACK_COUNT_EVIDENCE", 0, it, txn.createdAt)) }
+                ?: logger.w("Reason evidence image missing for txnId=${txn.txnId}: ${File(path).name}")
+        }
+
         return entries
     }
 
@@ -287,7 +294,7 @@ class ImageNanoServer(
         "CONTAINER_INITIATE", "TARGET_VERIFICATION" -> "BWTP"
         "TARGET_REVERIFICATION" -> "BWDC"
         "VIAL" -> "CoSS"
-        "CONTAINER_PENDING" -> "BWBC"
+        "CONTAINER_PENDING", "BACK_COUNT_EVIDENCE" -> "BWBC"
         else -> "BWTP"
     }
 

@@ -19,6 +19,7 @@ import com.dispensesure.retail.core.room.dao.DispenseTxnPhiDao
 import com.dispensesure.retail.core.room.dao.StockBatchDao
 import com.dispensesure.retail.core.room.dao.DispenseTxnDao
 import com.dispensesure.retail.core.room.dao.UserDao
+import com.dispensesure.retail.core.models.ReasonCaseCodec
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.room.models.UserEntity
 import com.dispensesure.retail.core.scanning.domain.model.DispenseBottleJson
@@ -696,6 +697,7 @@ class DashboardViewModel @Inject constructor(
                 val filesToDelete = mutableListOf<String>()
                 DispenseBottleJson.decode(txn.bottlesJson).mapNotNull { it.barcodeImagePath }.forEach { filesToDelete.add(it) }
                 filesToDelete.addAll(dispenseTxnDao.getTransactionDetailsImages(txn.txnId))
+                ReasonCaseCodec.decodeEvidencePath(txn.reasonCasesJson)?.let { filesToDelete.add(it) }
 
                 // Delete transaction (cascade deletes details)
                 if (dispenseTxnDao.deleteTransaction(txn.txnId) > 0) purgedTxnIds.add(txn.txnId)

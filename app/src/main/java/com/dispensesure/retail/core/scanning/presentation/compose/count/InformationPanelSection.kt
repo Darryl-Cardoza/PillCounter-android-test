@@ -1,12 +1,16 @@
 package com.dispensesure.retail.core.scanning.presentation.compose.count
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,7 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.utils.common.UserInterfaceUtils
 
@@ -46,19 +54,36 @@ fun InformationPanelSection(
     // details bar on top, the strip along the bottom. Its capture controls take the
     // place of the tap-to-add count circle: a column down the right edge in
     // landscape, a row above the strip in portrait.
-    if (stepType == StepState.VIAL) {
+    if (stepType == StepState.VIAL || state.isEvidenceCapture) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // CameraActionBar fills whatever height it is given, so it needs an
             // explicit one. Roughly the share of the screen its old panel had.
             val captureBarHeight = maxHeight * 0.22f
             val captureControls = @Composable {
-                CameraActionBar(
-                    onRedo = onRedoCapture,
-                    onCapture = onCapture,
-                    onDone = onSaveCapture,
-                    hasCapture = state.hasStill,
-                    isCapturing = state.isCapturing,
-                )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Back-count photo step: says what the one photo must show.
+                    state.evidencePrompt?.let { prompt ->
+                        Text(
+                            text = prompt,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.Black.copy(alpha = 0.5f))
+                                .padding(8.dp),
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        CameraActionBar(
+                            onRedo = onRedoCapture,
+                            onCapture = onCapture,
+                            onDone = onSaveCapture,
+                            hasCapture = state.hasStill,
+                            isCapturing = state.isCapturing,
+                        )
+                    }
+                }
             }
 
             // Phone portrait drops the image, strength and bucket onto a second row.

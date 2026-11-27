@@ -81,6 +81,32 @@ class DispenseCountViewModelCaptureTest : DispenseCountViewModelTestBase() {
     }
 
     @Test
+    fun `tour finish shows the demo reason dialog and saves nothing`() = runTest {
+        mockkStatic(Bitmap::class)
+        every { Bitmap.createBitmap(any<Int>(), any<Int>(), any<Bitmap.Config>()) } returns mockk(relaxed = true)
+        selectTxn(42L)
+        every { preferenceHelper.getShowNotesDialogSetting() } returns false
+        coEvery { dispenseCountRepository.totalPillCount(any()) } returns 30
+        coEvery { dispenseCountRepository.isDemoTxn(42L) } returns true
+        FtueController.start(listOf(TourSection.DISPENSE), hl7Enabled = false, notesEnabled = false, bucketsEnabled = true)
+
+        try {
+            viewModel.captureVialForTour()
+            assertTrue(viewModel.uiState.value.showTourReasonDialog)
+            coVerify(exactly = 0) { dispenseCountRepository.complete(any()) }
+
+            viewModel.onAction(DispenseCountAction.TourReasonNext)
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.showTourReasonDialog)
+            coVerify(exactly = 1) { dispenseCountRepository.complete(42L) }
+            coVerify(exactly = 0) { dispenseCountRepository.saveBackCountReasons(any(), any(), any(), any(), any()) }
+        } finally {
+            FtueController.end()
+        }
+    }
+
+    @Test
     fun `a capture tap is ignored while the first capture is still in flight`() = runTest {
         every { cameraHelper.captureImage(any(), any()) } returns true
 

@@ -1158,6 +1158,20 @@ class DispenseTxnDaoTest {
         assertEquals("MSG1", txn.hl7MessageControlId)
     }
 
+    @Test
+    fun `updateReasonCases stores the string and resetForRecount clears it`() = runTest {
+        drugDao.insertIgnore(DrugMasterEntity(drugId = 43L, ndc = "REASON-43"))
+        val id = dispenseTxnDao.insertIgnore(
+            DispenseTxnEntity(userLocalId = 1L, drugId = 43L, targetCount = 30, status = CountStatus.PARTIAL)
+        )
+
+        dispenseTxnDao.updateReasonCases(id, "{\"cases\":[]}")
+        assertEquals("{\"cases\":[]}", dispenseTxnDao.getById(id)!!.reasonCasesJson)
+
+        dispenseTxnDao.resetForRecount(id)
+        assertNull(dispenseTxnDao.getById(id)!!.reasonCasesJson)
+    }
+
     // ───────────────────────── updateOperatorName ─────────────────────────
 
     @Test

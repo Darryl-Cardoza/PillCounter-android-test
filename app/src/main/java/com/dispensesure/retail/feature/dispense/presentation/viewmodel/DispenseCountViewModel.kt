@@ -6,15 +6,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dispensesure.retail.R
 import com.dispensesure.retail.core.audit.AuditLogger
+import com.dispensesure.retail.core.audit.model.BackCountCaseRecorded
 import com.dispensesure.retail.core.audit.model.CountDeleted
 import com.dispensesure.retail.core.audit.model.DispenseReset
 import com.dispensesure.retail.core.audit.model.NoteAdded
 import com.dispensesure.retail.core.audit.model.NoteSkipped
 import com.dispensesure.retail.core.audit.model.VialPhotoMode
 import com.dispensesure.retail.core.audit.model.VialPhotoSaved
+import com.dispensesure.retail.core.models.BackCountDiscrepancy
 import com.dispensesure.retail.core.models.DispenseShortFillReason
+import com.dispensesure.retail.core.models.ReasonCaseSelection
 import com.dispensesure.retail.core.models.StepState
 import com.dispensesure.retail.core.models.effectiveTargetCount
+import com.dispensesure.retail.core.models.shortfallOptions
+import com.dispensesure.retail.core.models.surplusOptions
 import com.dispensesure.retail.core.region.RegionProvider
 import com.dispensesure.retail.core.room.models.dtos.DispenseTxnDetail
 import com.dispensesure.retail.core.scanning.domain.model.DispenseBottle
@@ -112,6 +117,12 @@ class DispenseCountViewModel @Inject constructor(
     // True while a Partial / IOU reason is being written; Proceed waits so it cannot ask again.
     private var isSavingShortFill = false
 
+    // Tour: set once the demo reason popup has been shown and closed for this count.
+    private var isTourReasonShown = false
+
+    // True while back-count reasons are being written, so a double tap saves once.
+    private var isSavingReasons = false
+
     // The target later steps measure against: the dispensed count once a short-fill reason is saved.
     private fun effectiveTarget(): Int? = loadedTxn?.let {
         effectiveTargetCount(it.targetCount, it.dispensedCount, it.shortFillReason)
@@ -197,10 +208,25 @@ class DispenseCountViewModel @Inject constructor(
                 completeDispense()
             }
             is DispenseCountAction.NoteSaved -> onNoteSaved(action.note)
-            DispenseCountAction.CountMismatchConfirmed -> moveNextStep()
-            DispenseCountAction.CountMismatchDismissed -> {
+            is DispenseCountAction.ReasonToggled -> updateReasonSelection { it.toggle(action.code) }
+            is DispenseCountAction.ReasonQuantityChanged ->
+                updateReasonSelection { it.setQuantity(action.code, action.quantity) }
+            DispenseCountAction.ReasonDialogCancelled -> {
                 engine.resumeFromIdle()
-                _uiState.update { it.copy(showCountMismatchDialog = false) }
+                engine.armIdleTimer()
+                _uiState.update { it.copy(reasonSelection = null, reasonDiscrepancy = BackCountDiscrepancy.None) }
+            }
+            DispenseCountAction.ReasonDialogConfirmed -> onReasonDialogConfirmed()
+            DispenseCountAction.EvidenceCaptureTapped -> captureEvidenceStill()
+            DispenseCountAction.EvidenceRedoTapped -> _uiState.update { it.copy(capturedStill = null) }
+            DispenseCountAction.EvidenceDoneTapped ->
+                _uiState.value.capturedStill?.let { evidenceStill -> saveReasonsAndFinish(evidenceStill) }
+            DispenseCountAction.EvidenceCancelled -> onEvidenceCancelled()
+            DispenseCountAction.TourReasonNext -> {
+                // Closes the demo popup; nothing is saved, then the finish carries on.
+                isTourReasonShown = true
+                _uiState.update { it.copy(showTourReasonDialog = false) }
+                finishDispense()
             }
             is DispenseCountAction.ShortFillConfirmed -> onShortFillConfirmed(action.reason)
             DispenseCountAction.ShortFillDismissed -> {
@@ -241,6 +267,7 @@ class DispenseCountViewModel @Inject constructor(
 
     private fun startCounting(isHazardousDrug: Boolean) {
         isCompletionStarted = false
+        isTourReasonShown = false
         loadCountingTxn()
         observeResetAvailability()
         // Enable tray color detection for all transactions (hazardous and non-hazardous).
@@ -546,7 +573,8 @@ class DispenseCountViewModel @Inject constructor(
     }
 
     private fun onDoneTapped() {
-        if (isSavingShortFill) return
+        // The popup or the reason photo step already owns Done.
+        if (isSavingShortFill || _uiState.value.reasonSelection != null) return
         val state = _uiState.value
         val doneOutcome = DispenseWorkflow.onDone(
             step = state.currentStep,
@@ -560,8 +588,17 @@ class DispenseCountViewModel @Inject constructor(
         when (doneOutcome) {
             DoneOutcome.Next -> moveNextStep()
             DoneOutcome.Finish -> finishDispense()
-            DoneOutcome.ConfirmMismatch -> {
-                _uiState.update { it.copy(showCountMismatchDialog = true) }
+            is DoneOutcome.NeedsBackCountReason -> {
+                val options = when (doneOutcome.discrepancy) {
+                    is BackCountDiscrepancy.Surplus -> surplusOptions()
+                    else -> shortfallOptions()
+                }
+                _uiState.update {
+                    it.copy(
+                        reasonSelection = ReasonCaseSelection(options, doneOutcome.discrepancy.magnitude),
+                        reasonDiscrepancy = doneOutcome.discrepancy,
+                    )
+                }
                 engine.pauseDetection()
             }
             is DoneOutcome.Error -> showToast(doneOutcome.text)
@@ -624,17 +661,17 @@ class DispenseCountViewModel @Inject constructor(
     }
 
     private fun finishDispense() {
-        _uiState.update { it.copy(showCountMismatchDialog = false) }
         viewModelScope.launch {
             try {
+                // Tour: the demo reason popup comes first; its Next calls finishDispense again.
+                if (FtueController.state.isActive && !isTourReasonShown && dispenseCountRepository.isDemoTxn(activeTxnId)) {
+                    _uiState.update { it.copy(showTourReasonDialog = true) }
+                    return@launch
+                }
                 val total = dispenseCountRepository.totalPillCount(activeTxnId)
-                val state = _uiState.value
                 val finishOutcome = DispenseWorkflow.finish(
                     totalPillCount = total,
                     notesDialogOn = preferenceHelper.getShowNotesDialogSetting(),
-                    step = state.currentStep,
-                    stepTarget = state.targetCount,
-                    countedTotal = state.totalCount,
                 )
                 when (finishOutcome) {
                     FinishOutcome.NoCounts -> showToast(R.string.no_transaction_found)
@@ -646,6 +683,72 @@ class DispenseCountViewModel @Inject constructor(
             } catch (e: Exception) {
                 logger.e("Failed to finalize Done for current step", e, event = LogEvent.PILL_COUNT_FAILED)
                 showGenericError()
+            }
+        }
+    }
+
+    private fun updateReasonSelection(change: (ReasonCaseSelection) -> ReasonCaseSelection) {
+        _uiState.update { state -> state.reasonSelection?.let { state.copy(reasonSelection = change(it)) } ?: state }
+    }
+
+    /** OK in the popup: save now, or hide the popup for the one photo when a reason needs it. */
+    private fun onReasonDialogConfirmed() {
+        val selection = _uiState.value.reasonSelection ?: return
+        if (!selection.canProceed) return
+        if (selection.needsEvidence) {
+            // Like the vial photo, no counting frames arrive here, so the idle overlay must not fire.
+            engine.stopIdleTimer()
+            _uiState.update { it.copy(isCapturingEvidence = true, capturedStill = null) }
+        } else {
+            saveReasonsAndFinish(null)
+        }
+    }
+
+    /** Leaving the photo step: back to the popup with nothing ticked. */
+    private fun onEvidenceCancelled() {
+        _uiState.update { state ->
+            state.copy(
+                isCapturingEvidence = false,
+                capturedStill = null,
+                reasonSelection = state.reasonSelection?.copy(entries = emptyList()),
+            )
+        }
+    }
+
+    private fun saveReasonsAndFinish(evidenceStill: Bitmap?) {
+        if (isSavingReasons) return
+        val state = _uiState.value
+        val selection = state.reasonSelection ?: return
+        isSavingReasons = true
+        viewModelScope.launch {
+            try {
+                dispenseCountRepository.saveBackCountReasons(
+                    activeTxnId, selection.entries, evidenceStill, engine.isGrayscale(),
+                    saveFile = !FtueController.state.isActive,
+                )
+                selection.entries.forEach { entry ->
+                    auditLogger.logOutsideTour(
+                        BackCountCaseRecorded(activeTxnId, state.reasonDiscrepancy.auditLabel, entry.code, entry.quantity)
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        reasonSelection = null,
+                        reasonDiscrepancy = BackCountDiscrepancy.None,
+                        isCapturingEvidence = false,
+                        capturedStill = null,
+                    )
+                }
+                finishDispense()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.e("Failed to save back count reasons", e, event = LogEvent.PILL_COUNT_FAILED)
+                // Back to the popup with the selection kept so the pharmacist can try again.
+                _uiState.update { it.copy(isCapturingEvidence = false, capturedStill = null) }
+                showGenericError()
+            } finally {
+                isSavingReasons = false
             }
         }
     }
@@ -947,21 +1050,32 @@ class DispenseCountViewModel @Inject constructor(
      * flash, no capture request. See [DispenseCountUiState.isCapturing].
      */
     private fun captureVialStill(autoConfirm: Boolean, mode: VialPhotoMode) {
+        // A capture that lands after the user already left VIAL would
+        // re-show the still overlay on top of the next step.
+        captureStill(isStillWanted = { _uiState.value.currentStep == StepState.VIAL }) { vialStill ->
+            _uiState.update { it.copy(capturedStill = vialStill) }
+            // A fresh still is unsaved, so the flag can never outlive the still it guards.
+            captureCommitted = false
+            capturedStillMode = mode
+            if (autoConfirm) commitVialStill(vialStill)
+        }
+    }
+
+    // The reason photo: same capture as the vial still, wanted only while the photo step is open.
+    private fun captureEvidenceStill() {
+        captureStill(isStillWanted = { _uiState.value.isCapturingEvidence }) { evidenceStill ->
+            _uiState.update { it.copy(capturedStill = evidenceStill) }
+        }
+    }
+
+    private fun captureStill(isStillWanted: () -> Boolean, onStill: (Bitmap) -> Unit) {
         if (_uiState.value.isCapturing) return
         _uiState.update { it.copy(isCapturing = true) }
 
         val captureStarted = engine.captureStill(
-            onCaptured = { vialStill ->
+            onCaptured = { still ->
                 _uiState.update { it.copy(isCapturing = false) }
-                // A capture that lands after the user already left VIAL would
-                // re-show the still overlay on top of the next step.
-                if (_uiState.value.currentStep == StepState.VIAL) {
-                    _uiState.update { it.copy(capturedStill = vialStill) }
-                    // A fresh still is unsaved, so the flag can never outlive the still it guards.
-                    captureCommitted = false
-                    capturedStillMode = mode
-                    if (autoConfirm) commitVialStill(vialStill)
-                }
+                if (isStillWanted()) onStill(still)
             },
             onError = { _uiState.update { it.copy(isCapturing = false) } }
         )
@@ -1073,10 +1187,12 @@ class DispenseCountViewModel @Inject constructor(
             _uiState.update { it.copy(capturedStill = demoStill) }
             commitVialStill(demoStill)
         }
-        // VIAL stays the current step until the note is answered (notes on) or the txn is
-        // confirmed (notes off), so either of those is as good as leaving VIAL.
+        // VIAL stays the current step until the reason popup is closed or the note is answered (notes on)
+        // or the txn is confirmed (notes off), so any of those is as good as leaving VIAL.
         withTimeout(TourActionTimeoutMs) {
-            while (_uiState.value.currentStep == StepState.VIAL && !_uiState.value.showNotesDialog && !confirmDoneStarted) delay(50)
+            while (_uiState.value.currentStep == StepState.VIAL && !_uiState.value.showNotesDialog &&
+                !_uiState.value.showTourReasonDialog && !confirmDoneStarted
+            ) delay(50)
         }
     }
 
@@ -1126,6 +1242,9 @@ class DispenseCountViewModel @Inject constructor(
             it.copy(
                 capturedStill = null,
                 stepCounts = emptyList(),
+                reasonSelection = null,
+                reasonDiscrepancy = BackCountDiscrepancy.None,
+                isCapturingEvidence = false,
             )
         }
         logger.i("Transaction reset. txnId=$txnId")

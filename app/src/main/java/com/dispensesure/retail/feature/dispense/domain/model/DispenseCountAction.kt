@@ -42,8 +42,15 @@ sealed interface DispenseCountAction {
     data object NoteDismissed : DispenseCountAction
     data object NoteSkipped : DispenseCountAction
     data class NoteSaved(val note: String) : DispenseCountAction
-    data object CountMismatchConfirmed : DispenseCountAction
-    data object CountMismatchDismissed : DispenseCountAction
+    data class ReasonToggled(val code: String) : DispenseCountAction
+    data class ReasonQuantityChanged(val code: String, val quantity: Int) : DispenseCountAction
+    data object ReasonDialogCancelled : DispenseCountAction
+    data object ReasonDialogConfirmed : DispenseCountAction
+    data object EvidenceCaptureTapped : DispenseCountAction
+    data object EvidenceRedoTapped : DispenseCountAction
+    data object EvidenceDoneTapped : DispenseCountAction
+    data object EvidenceCancelled : DispenseCountAction
+    data object TourReasonNext : DispenseCountAction
     data object AddBottleConfirmed : DispenseCountAction
     data object AddBottleDismissed : DispenseCountAction
     data object ReplaceBottleConfirmed : DispenseCountAction

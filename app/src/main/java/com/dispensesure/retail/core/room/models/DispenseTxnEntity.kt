@@ -136,4 +136,6 @@ data class DispenseTxnEntity(
     val dispensedCount: Int? = null,
     /** DispenseShortFillReason code (DSF_PARTIAL / DSF_IOU); null on a full fill. */
     val shortFillReason: String? = null,
+    /** Back-count reasons and evidence photo path as JSON (ReasonCaseCodec); null when none. */
+    val reasonCasesJson: String? = null,
 )
