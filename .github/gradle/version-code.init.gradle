@@ -1,0 +1,20 @@
+// gradle/version-code.init.gradle
+// Makes versionCode increase on every CI run WITHOUT modifying the calling repo.
+// Esper rejects a duplicate version and Android rejects a lower one over a newer one.
+//
+// Env:
+//   GITHUB_RUN_NUMBER  when set, versionCode = run number + 100 (stays above the
+//                      version already installed). Unset (local builds): untouched.
+//                      deploy_esper reads the result back from the signed APK.
+
+def runNumber = System.getenv("GITHUB_RUN_NUMBER")
+
+if (runNumber) {
+    allprojects { Project p ->
+        p.plugins.withId("com.android.application") {
+            p.afterEvaluate {
+                p.android.defaultConfig.versionCode = runNumber.toInteger() + 100
+            }
+        }
+    }
+}

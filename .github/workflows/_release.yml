@@ -67,12 +67,17 @@ on:
         type: boolean
         default: false
 
-      esper_org_id:
+      esper_tenant:
         required: false
         type: string
         default: ""
 
-      esper_app_id:
+      esper_enterprise_id:
+        required: false
+        type: string
+        default: ""
+
+      esper_pipeline_id:
         required: false
         type: string
         default: ""
@@ -384,6 +389,11 @@ jobs:
     if: ${{ inputs.deploy_to_esper && needs.sign_android.outputs.signed == 'true' }}
     needs: [sign_android, create_release]
     runs-on: ${{ inputs.runner }}
+    # One active Esper pipeline run at a time; never cancel one mid-install.
+    concurrency:
+      group: esper-deploy
+      cancel-in-progress: false
+    timeout-minutes: 45
     outputs:
       shipped: ${{ steps.chk.outputs.ok }}
 
@@ -393,15 +403,19 @@ jobs:
         id: chk
         env:
           ESPER_API_KEY: ${{ secrets.ESPER_API_KEY }}
-          ESPER_ORG_ID: ${{ inputs.esper_org_id }}
-          ESPER_APP_ID: ${{ inputs.esper_app_id }}
+          ESPER_TENANT: ${{ inputs.esper_tenant }}
+          ESPER_ENTERPRISE_ID: ${{ inputs.esper_enterprise_id }}
+          ESPER_PIPELINE_ID: ${{ inputs.esper_pipeline_id }}
         run: |
-          if [ -n "$ESPER_API_KEY" ] && [ -n "$ESPER_ORG_ID" ] && [ -n "$ESPER_APP_ID" ]; then
+          if [ -n "$ESPER_API_KEY" ] && [ -n "$ESPER_TENANT" ] && [ -n "$ESPER_ENTERPRISE_ID" ] && [ -n "$ESPER_PIPELINE_ID" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Esper deploy skipped: ESPER_API_KEY secret, esper_org_id or esper_app_id is empty."
+            echo "::warning::Esper deploy skipped: ESPER_API_KEY secret or the ESPER_TENANT / ESPER_ENTERPRISE_ID / ESPER_PIPELINE_ID variables are empty."
           fi
+
+      - uses: actions/checkout@v4
+        if: ${{ steps.chk.outputs.ok == 'true' }}
 
       - name: Download signed artifacts
         if: ${{ steps.chk.outputs.ok == 'true' }}
@@ -410,27 +424,51 @@ jobs:
           name: android-signed
           path: release/android/signed
 
-      - name: Upload to Esper
+      - uses: actions/setup-node@v4
+        if: ${{ steps.chk.outputs.ok == 'true' }}
+        with:
+          node-version: 20
+
+      - name: Install Android SDK tools
+        if: ${{ steps.chk.outputs.ok == 'true' }}
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+
+      - name: Install Build Tools
+        if: ${{ steps.chk.outputs.ok == 'true' }}
+        env:
+          BUILD_TOOLS_VERSION: ${{ inputs.android_build_tools_version }}
+        run: |
+          set -euo pipefail
+          sdkmanager "build-tools;${BUILD_TOOLS_VERSION}"
+          echo "$ANDROID_SDK_ROOT/build-tools/${BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
+
+      - name: Upload to Esper and run pipeline
         if: ${{ steps.chk.outputs.ok == 'true' }}
         env:
           ESPER_API_KEY: ${{ secrets.ESPER_API_KEY }}
-          ESPER_ORG_ID: ${{ inputs.esper_org_id }}
-          ESPER_APP_ID: ${{ inputs.esper_app_id }}
+          ESPER_TENANT: ${{ inputs.esper_tenant }}
+          ESPER_ENTERPRISE_ID: ${{ inputs.esper_enterprise_id }}
+          ESPER_PIPELINE_ID: ${{ inputs.esper_pipeline_id }}
         run: |
           set -euo pipefail
           mapfile -d '' APKS < <(find release/android/signed -name "*.apk" -print0)
 
           if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "❌ No signed APK found to upload to Esper"
+            echo "::error::No signed APK found to upload to Esper"
             exit 1
           fi
           if [ "${#APKS[@]}" -gt 1 ]; then
-            echo "::warning::Multiple signed APKs found; only uploading the first one to Esper: ${APKS[0]}"
+            echo "::warning::Multiple signed APKs found; only deploying the first one to Esper: ${APKS[0]}"
           fi
 
-          APK="${APKS[0]}"
+          APK_PATH="${APKS[0]}"
 
-          curl -X POST "https://api.esper.io/v0/enterprise/${ESPER_ORG_ID}/apps/${ESPER_APP_ID}/versions/" \
-            -H "Authorization: Bearer ${ESPER_API_KEY}" \
-            -F "apk=@${APK}" \
-            -F "releaseNotes=Release ${{ needs.create_release.outputs.tag }}"
+          # Read versionCode from the signed APK itself: single source of truth.
+          VERSION_CODE=$(aapt2 dump badging "$APK_PATH" | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p" | head -n1)
+          if [ -z "$VERSION_CODE" ]; then
+            echo "::error::Could not read versionCode from $APK_PATH"
+            exit 1
+          fi
+          echo "APK versionCode: $VERSION_CODE"
+
+          APK_PATH="$APK_PATH" VERSION_CODE="$VERSION_CODE" node .github/scripts/esper-release.mjs

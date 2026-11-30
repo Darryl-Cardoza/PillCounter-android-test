@@ -176,9 +176,10 @@ jobs:
 
       sign_build: true   # false = attach unsigned APK/AAB to the GitHub Release
 
-      deploy_to_esper: false
-      esper_org_id: ""
-      esper_app_id: ""
+      deploy_to_esper: true
+      esper_tenant: ${{ vars.ESPER_TENANT }}
+      esper_enterprise_id: ${{ vars.ESPER_ENTERPRISE_ID }}
+      esper_pipeline_id: ${{ vars.ESPER_PIPELINE_ID }}
 
       enable_whats_new: false
       whats_new_file: ""

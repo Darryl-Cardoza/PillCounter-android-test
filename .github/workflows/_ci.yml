@@ -898,6 +898,7 @@ jobs:
           KOTLIN_JSR305_STRICT: ${{ inputs.kotlin_jsr305_strict }}
         run: |
           ./gradlew -I .github/gradle/kotlin-strict.init.gradle \
+            -I .github/gradle/version-code.init.gradle \
             "assemble${BUILD_VARIANT}" --no-daemon --stacktrace
 
       - name: Build AAB
@@ -906,6 +907,7 @@ jobs:
           KOTLIN_JSR305_STRICT: ${{ inputs.kotlin_jsr305_strict }}
         run: |
           ./gradlew -I .github/gradle/kotlin-strict.init.gradle \
+            -I .github/gradle/version-code.init.gradle \
             "bundle${BUILD_VARIANT}" --no-daemon --stacktrace
 
       # Artifact name is a contract with release.yml -- do not rename.
