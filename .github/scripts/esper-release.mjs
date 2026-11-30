@@ -58,6 +58,17 @@ if (!found) {
 const ver = { id: found.id, version_name: String(found.version_code) };
 console.log(`Uploaded ${PKG} ${ver.version_name} (${CODE}) as ${ver.id}`);
 
+// Label the version in the Esper console (Release Tag and Description columns).
+// Cosmetic, so a failure only warns; upload takes just the APK, hence the separate PATCH.
+const label = await api(
+  "PATCH",
+  `/enterprise/${ENT}/application/${(up.application ?? up).id}/version/${ver.id}/`,
+  { release_name: `Dispensure-${ver.version_name}-${CODE}`, release_comments: "Build from CI/CD" },
+  true,
+);
+if (label) console.log(`Release tag: Dispensure-${ver.version_name}-${CODE}`);
+else console.log("::warning::Could not set release tag/description in Esper; deploy continues.");
+
 // 2. Point every INSTALL step for this package at the new version
 let patched = 0;
 for (const stage of list(await api("GET", `/pipelines/v0/pipelines/${PIPE}/stages/`))) {
