@@ -34,7 +34,10 @@ async function api(method, path, body, soft) {
   const res = await fetch(BASE + path, opts);
   const text = await res.text();
   if (!res.ok) {
-    if (soft) return null;
+    if (soft) {
+      console.log(`::warning::${method} ${path} -> ${res.status}: ${text}`);
+      return null;
+    }
     fail(`${method} ${path} -> ${res.status}: ${text}`);
   }
   return text ? unwrap(JSON.parse(text)) : {};
@@ -90,7 +93,23 @@ for (const stage of list(await api("GET", `/pipelines/v0/pipelines/${PIPE}/stage
       const body = { operation_type: op.operation_type, args: next };
       if (op.operation_list_id) body.operation_list_id = op.operation_list_id;
       if (op.pipeline_id) body.pipeline_id = op.pipeline_id;
-      await api("PUT", `/pipelines/v0/operationlists/${ol.id}/operations/${op.id}/`, body);
+      // Esper rejects some updates as a "duplicate package" (probably counting the step against
+      // itself unless the id is in the body). Try the non-destructive variants in turn.
+      const url = `/pipelines/v0/operationlists/${ol.id}/operations/${op.id}/`;
+      const variants = [
+        ["PUT", { ...body, id: op.id }],
+        ["PATCH", { args: next }],
+        ["PUT", { ...op, args: next }],
+      ];
+      let updated = false;
+      for (const [method, b] of variants) {
+        if (await api(method, url, b, true)) {
+          console.log(`Updated step with ${method} (${Object.keys(b).join(",")})`);
+          updated = true;
+          break;
+        }
+      }
+      if (!updated) fail("Esper rejected every in-place update of the INSTALL step (see warnings above)");
       patched++;
     }
   }
