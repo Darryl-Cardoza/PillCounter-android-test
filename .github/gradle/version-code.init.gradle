@@ -2,18 +2,29 @@
 // Makes versionCode increase on every CI run WITHOUT modifying the calling repo.
 // Esper rejects a duplicate version and Android rejects a lower one over a newer one.
 //
+// Uses the AGP variant API: the DSL's defaultConfig.versionCode is read (and then locked)
+// during project evaluation, and the app's build script sets it itself, so touching the DSL
+// from an init script either gets overwritten or throws "too late to set versionCode".
+// Overriding the variant output is applied at manifest-merge time and wins over the DSL.
+//
 // Env:
 //   GITHUB_RUN_NUMBER  when set, versionCode = run number + 100 (stays above the
 //                      version already installed). Unset (local builds): untouched.
 //                      deploy_esper reads the result back from the signed APK.
+//
+// Note: BuildConfig fields computed in the app's build script from the DSL versionCode
+// (e.g. BUILD_VERSION_ID) still show the DSL value; only the packaged manifest changes.
 
 def runNumber = System.getenv("GITHUB_RUN_NUMBER")
 
 if (runNumber) {
+    def code = runNumber.toInteger() + 100
     allprojects { Project p ->
         p.plugins.withId("com.android.application") {
-            p.afterEvaluate {
-                p.android.defaultConfig.versionCode = runNumber.toInteger() + 100
+            p.androidComponents {
+                onVariants(selector().all()) { variant ->
+                    variant.outputs.each { output -> output.versionCode.set(code) }
+                }
             }
         }
     }
