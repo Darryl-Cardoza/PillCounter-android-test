@@ -164,18 +164,20 @@ jobs:
           name: android-build-outputs-${{ inputs.build_variant }}
           path: release/android/unsigned
 
-      - name: Install Android SDK tools
-        if: ${{ steps.chk.outputs.ok == 'true' }}
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
-
       - name: Install Build Tools
         if: ${{ steps.chk.outputs.ok == 'true' }}
         env:
           BUILD_TOOLS_VERSION: ${{ inputs.android_build_tools_version }}
         run: |
           set -euo pipefail
-          sdkmanager "build-tools;${BUILD_TOOLS_VERSION}" "platform-tools"
-          echo "$ANDROID_SDK_ROOT/build-tools/${BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
+          # GitHub-hosted runners ship the SDK; self-hosted runners must provide it (runner prereq).
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_SDK_ROOT="$SDK"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER=$(command -v sdkmanager) || { echo "::error::sdkmanager not found; install the Android SDK on this runner"; exit 1; }
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "build-tools;${BUILD_TOOLS_VERSION}"
+          echo "$SDK/build-tools/${BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
 
       - name: Decode Keystore
         if: ${{ steps.chk.outputs.ok == 'true' }}
@@ -429,18 +431,20 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install Android SDK tools
-        if: ${{ steps.chk.outputs.ok == 'true' }}
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
-
       - name: Install Build Tools
         if: ${{ steps.chk.outputs.ok == 'true' }}
         env:
           BUILD_TOOLS_VERSION: ${{ inputs.android_build_tools_version }}
         run: |
           set -euo pipefail
-          sdkmanager "build-tools;${BUILD_TOOLS_VERSION}"
-          echo "$ANDROID_SDK_ROOT/build-tools/${BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
+          # GitHub-hosted runners ship the SDK; self-hosted runners must provide it (runner prereq).
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          export ANDROID_SDK_ROOT="$SDK"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER=$(command -v sdkmanager) || { echo "::error::sdkmanager not found; install the Android SDK on this runner"; exit 1; }
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "build-tools;${BUILD_TOOLS_VERSION}"
+          echo "$SDK/build-tools/${BUILD_TOOLS_VERSION}" >> "$GITHUB_PATH"
 
       - name: Upload to Esper and run pipeline
         if: ${{ steps.chk.outputs.ok == 'true' }}
