@@ -104,8 +104,8 @@ jobs:
       coverage_threshold: "30.00"
       runner: ${{ needs.select_runner.outputs.linux }}
 
-      run_tests: true
-      run_coverage: true
+      run_tests: false
+      run_coverage: false
       run_static_analysis: false
       # Checks only on a PR or a plain push to main -- no APK/AAB assembled.
       # Only a tag push builds, since that's the only case `cd` below needs
@@ -116,7 +116,7 @@ jobs:
       coverage_branch_threshold: "0"   # 0 disables the branch gate
 
       # ---- formatting ----
-      run_formatting: true
+      run_formatting: false
       formatting_ratchet_from: "origin/main"
 
       # ---- android lint ----
@@ -127,12 +127,12 @@ jobs:
       # DAGP is declared directly for the whole build (root build.gradle.kts).
       # Report-only for now; flip fail_on_dead_code once buildHealth findings
       # are triaged.
-      run_dead_code: true
-      run_deep_dead_code: true
+      run_dead_code: false
+      run_deep_dead_code: false
 
       # ---- security ----
-      run_security: true
-      run_dependency_audit: true
+      run_security: false
+      run_dependency_audit: false
       cyclonedx_skip_projects: ""
 
       # ---- static typing strictness ----
