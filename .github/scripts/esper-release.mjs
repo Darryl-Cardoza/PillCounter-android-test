@@ -77,6 +77,7 @@ for (const stage of list(await api("GET", `/pipelines/v0/pipelines/${PIPE}/stage
       // args may come back as an object or a JSON string; the server only accepts an object on PUT
       // (a string gives 500 "string indices must be integers").
       const args = typeof op.args === "string" ? JSON.parse(op.args) : op.args;
+      console.log(`Step ${op.id} in list ${ol.id}: ${op.operation_type} ${args?.package_name ?? "-"} version_code=${args?.version_code ?? "-"}`);
       if (op.operation_type !== "INSTALL" || args?.package_name !== PKG) continue;
       const next = {
         ...args,
