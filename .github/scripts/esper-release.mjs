@@ -93,23 +93,28 @@ for (const stage of list(await api("GET", `/pipelines/v0/pipelines/${PIPE}/stage
       const body = { operation_type: op.operation_type, args: next };
       if (op.operation_list_id) body.operation_list_id = op.operation_list_id;
       if (op.pipeline_id) body.pipeline_id = op.pipeline_id;
-      // Esper rejects some updates as a "duplicate package" (probably counting the step against
-      // itself unless the id is in the body). Try the non-destructive variants in turn.
-      const url = `/pipelines/v0/operationlists/${ol.id}/operations/${op.id}/`;
-      const variants = [
-        ["PUT", { ...body, id: op.id }],
-        ["PATCH", { args: next }],
-        ["PUT", { ...op, args: next }],
-      ];
-      let updated = false;
-      for (const [method, b] of variants) {
-        if (await api(method, url, b, true)) {
-          console.log(`Updated step with ${method} (${Object.keys(b).join(",")})`);
-          updated = true;
-          break;
+      // Esper's PUT rejects this as a "duplicate package" (the step is counted against itself) and
+      // PATCH is not allowed (405), so in-place update only works if Esper fixes it. Otherwise
+      // replace the step: delete it, create it again with the new version, and restore the
+      // old one if the create fails so the pipeline is never left without an INSTALL step.
+      const listUrl = `/pipelines/v0/operationlists/${ol.id}/operations/`;
+      const url = `${listUrl}${op.id}/`;
+      if (await api("PUT", url, { ...body, id: op.id }, true)) {
+        console.log("Updated step in place");
+      } else {
+        console.log("::warning::In-place update rejected; replacing the INSTALL step (delete + create).");
+        const old = { operation_type: op.operation_type, args };
+        await api("DELETE", url);
+        if (!(await api("POST", listUrl, { operation_type: "INSTALL", args: next }, true))) {
+          const restored = await api("POST", listUrl, old, true);
+          fail(
+            restored
+              ? "Creating the new INSTALL step failed; the previous step was restored."
+              : `Creating the new INSTALL step failed AND restoring failed. Re-add this step in Esper: ${JSON.stringify(old)}`,
+          );
         }
+        console.log("Replaced the INSTALL step");
       }
-      if (!updated) fail("Esper rejected every in-place update of the INSTALL step (see warnings above)");
       patched++;
     }
   }
