@@ -74,9 +74,9 @@ let patched = 0;
 for (const stage of list(await api("GET", `/pipelines/v0/pipelines/${PIPE}/stages/`))) {
   for (const ol of list(await api("GET", `/pipelines/v0/stages/${stage.id}/operationlists/`))) {
     for (const op of list(await api("GET", `/pipelines/v0/operationlists/${ol.id}/operations/`))) {
-      // args is documented as an object on create and a string on update: accept both.
-      const wasString = typeof op.args === "string";
-      const args = wasString ? JSON.parse(op.args) : op.args;
+      // args may come back as an object or a JSON string; the server only accepts an object on PUT
+      // (a string gives 500 "string indices must be integers").
+      const args = typeof op.args === "string" ? JSON.parse(op.args) : op.args;
       if (op.operation_type !== "INSTALL" || args?.package_name !== PKG) continue;
       const next = {
         ...args,
@@ -85,12 +85,11 @@ for (const stage of list(await api("GET", `/pipelines/v0/pipelines/${PIPE}/stage
         version_code: CODE,
         version_name: ver.version_name,
       };
-      const url = `/pipelines/v0/operationlists/${ol.id}/operations/${op.id}/`;
-      const send = (a) => api("PUT", url, { ...op, args: a }, true);
-      // Same form as stored first; on a 400 retry the other form (api() fails loudly on the retry).
-      if (!(await send(wasString ? JSON.stringify(next) : next))) {
-        await api("PUT", url, { ...op, args: wasString ? next : JSON.stringify(next) });
-      }
+      // Documented fields only: echoing read-only fields (ids, timestamps) back is not needed.
+      const body = { operation_type: op.operation_type, args: next };
+      if (op.operation_list_id) body.operation_list_id = op.operation_list_id;
+      if (op.pipeline_id) body.pipeline_id = op.pipeline_id;
+      await api("PUT", `/pipelines/v0/operationlists/${ol.id}/operations/${op.id}/`, body);
       patched++;
     }
   }
