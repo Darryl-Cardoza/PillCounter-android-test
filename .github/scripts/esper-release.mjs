@@ -46,8 +46,16 @@ const list = (r) => (Array.isArray(r) ? r : r?.results ?? []);
 const form = new FormData();
 form.append("app_file", new Blob([await readFile(APK)]), basename(APK));
 const up = await api("POST", `/enterprise/${ENT}/application/upload/`, form);
-const ver = (up.versions ?? []).find((v) => String(v.version_code) === CODE);
-if (!ver) fail(`Upload worked, but versionCode ${CODE} was not found. Response: ${JSON.stringify(up)}`);
+// Esper's upload reply is {application: {versions: [...]}} and its field names are swapped
+// relative to Android: build_number = versionCode, version_code = versionName ("1.0.1").
+const versions = (up.application ?? up).versions ?? [];
+const found = versions.find((v) => String(v.build_number) === CODE);
+if (!found) {
+  // Signed download/icon URLs carry credentials: never print them.
+  const safe = JSON.stringify(up, (k, v) => (/url$/i.test(k) ? "[redacted]" : v));
+  fail(`Upload worked, but versionCode ${CODE} was not found. Response: ${safe}`);
+}
+const ver = { id: found.id, version_name: String(found.version_code) };
 console.log(`Uploaded ${PKG} ${ver.version_name} (${CODE}) as ${ver.id}`);
 
 // 2. Point every INSTALL step for this package at the new version
