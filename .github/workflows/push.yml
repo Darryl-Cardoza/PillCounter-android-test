@@ -226,6 +226,10 @@ jobs:
           grep -q -m1 -E '^# pg_map_id:' shipped-mapping.txt || { echo "::error::No pg_map_id in shipped AAB mapping"; exit 1; }
           mkdir -p app/build/outputs/mapping/release
           cp shipped-mapping.txt app/build/outputs/mapping/release/mapping.txt
+          # Compose's mergeReleaseComposeMapping reads R8's own output path; R8 is skipped below (-x),
+          # so provide the shipped mapping there too or Gradle fails input validation.
+          mkdir -p app/build/intermediates/mapping/release/minifyReleaseWithR8
+          cp shipped-mapping.txt app/build/intermediates/mapping/release/minifyReleaseWithR8/mapping.txt
           grep -m2 -E '^# pg_map_(id|hash):' shipped-mapping.txt
       - name: Upload R8 mapping
         env:
