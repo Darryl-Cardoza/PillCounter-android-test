@@ -200,6 +200,10 @@ jobs:
     needs: [ select_runner, extract-version, ci, cd ]
     runs-on: ${{ needs.select_runner.outputs.linux }}
     timeout-minutes: 30
+    # Runs after the deploy, so a failure here cannot undo it. It has never run successfully:
+    # the Datadog plugin needs the build ID of the shipped AAB, which this separate Gradle
+    # run does not have ("Build ID is missing"). Non-blocking until that is sorted out.
+    continue-on-error: true
     permissions:
       contents: read
       actions: read
@@ -231,6 +235,23 @@ jobs:
           mkdir -p app/build/intermediates/mapping/release/minifyReleaseWithR8
           cp shipped-mapping.txt app/build/intermediates/mapping/release/minifyReleaseWithR8/mapping.txt
           grep -m2 -E '^# pg_map_(id|hash):' shipped-mapping.txt
+      - name: Use the shipped AAB's Datadog build ID
+        # The Datadog plugin generates a random build ID per build, embeds it in the app, and the
+        # upload task reads it from this file. This job runs a separate Gradle invocation, so take
+        # the ID out of the shipped AAB or the mapping would not match the app users run.
+        run: |
+          AAB=$(find shipped -name '*.aab' | head -n1)
+          ENTRY=$(unzip -Z1 "$AAB" | grep -F -m1 'datadog.buildId' || true)
+          if [ -z "$ENTRY" ]; then
+            echo "::error::No datadog.buildId in the shipped AAB. Asset entries found:"
+            unzip -Z1 "$AAB" | grep -i 'assets/' | head -50
+            exit 1
+          fi
+          DIR=app/build/generated/datadog/buildId/release
+          mkdir -p "$DIR"
+          unzip -p "$AAB" "$ENTRY" | tr -d '[:space:]' > "$DIR/datadog.buildId"
+          [ -s "$DIR/datadog.buildId" ] || { echo "::error::datadog.buildId in the AAB is empty"; exit 1; }
+          echo "Datadog build ID: $(cat "$DIR/datadog.buildId")"
       - name: Upload R8 mapping
         env:
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
